@@ -1,0 +1,7 @@
+    <span class="account">
+      @if (!auth.isAdmin()) {
+        <span class="credits" title="Credit points">{{ 'account.credits' | t: { n: auth.credits() } }}</span>
+      }
+      <span class="who">{{ auth.user()?.username }} ({{ (auth.isAdmin() ? 'role.admin' : 'role.user') | t }})</span>
+      <button type="button" class="logout" (click)="logout()">{{ 'account.logout' | t }}</button>
+    </span>

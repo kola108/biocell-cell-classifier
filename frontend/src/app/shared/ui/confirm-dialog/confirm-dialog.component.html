@@ -1,0 +1,10 @@
+    <div class="modal">
+      <div class="modal-backdrop"></div>
+      <div class="modal__panel modal__panel--sm" role="alertdialog" aria-modal="true">
+        <p class="confirm-message">{{ message() }}</p>
+        <div class="test-form__actions">
+          <button type="button" [class.btn-danger]="danger()" (click)="confirmed.emit()">{{ confirmLabel() }}</button>
+          <button type="button" class="logout" (click)="cancelled.emit()">{{ 'action.cancel' | t }}</button>
+        </div>
+      </div>
+    </div>

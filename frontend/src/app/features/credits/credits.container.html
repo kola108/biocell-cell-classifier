@@ -1,0 +1,10 @@
+    <section class="card">
+      <h2>{{ 'nav.credits' | t }}</h2>
+      @if (credits.isLoading()) {
+        <div class="loading-row"><app-spinner [large]="true" /><span>{{ 'common.loading' | t }}</span></div>
+      }
+      @if (credits.error()) {
+        <p class="msg">{{ credits.error() }}</p>
+      }
+      <app-credit-history [entries]="credits.entries()" />
+    </section>

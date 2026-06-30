@@ -1,0 +1,17 @@
+    <div class="album-grid">
+      @for (g of groups(); track g.key) {
+        <button type="button" class="date-card" (click)="open.emit(g)" [attr.aria-label]="'Open ' + g.label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="34" height="34" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+          <span class="date-card__label">{{ g.label }}</span>
+          <span class="date-card__count">{{ g.count }} {{ g.count === 1 ? 'probe' : 'probes' }}</span>
+        </button>
+      }
+      <button type="button" class="add-card" aria-label="Add new probe" (click)="add.emit()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" width="40" height="40" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" stroke-dasharray="3 3" /><path d="M12 8v8M8 12h8" />
+        </svg>
+        <span>Add new</span>
+      </button>
+    </div>

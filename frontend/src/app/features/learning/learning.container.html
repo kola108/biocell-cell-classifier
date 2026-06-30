@@ -1,0 +1,44 @@
+    <section class="card">
+      <h2>{{ 'learn.title' | t }}</h2>
+      @if (album.isLoadingLearning()) {
+        <div class="loading-row"><app-spinner [large]="true" /><span>{{ 'common.loading' | t }}</span></div>
+      }
+
+      <h3 class="learn-section">{{ 'learn.verification' | t }}</h3>
+      @if (album.learning().length === 0 && !album.isLoadingLearning()) {
+        <p class="hint">{{ 'learn.empty' | t }}</p>
+      }
+      @for (cls of album.learning(); track cls.label) {
+        <div class="learn-class">
+          <h3 class="learn-class__head">{{ cls.label }} <span class="learn-class__count">({{ cls.images.length }})</span></h3>
+          <div class="learn-grid">
+            @for (img of cls.images; track img.imageId) {
+              <button type="button" class="learn-thumb" [title]="img.title + ' · ' + img.owner" (click)="viewing.set(img.url)">
+                <img [src]="img.url" alt="" />
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <h3 class="learn-section">{{ 'learn.diagnoses' | t }}</h3>
+      @if (album.diagnosisLearning().length === 0 && !album.isLoadingLearning()) {
+        <p class="hint">{{ 'learn.empty' | t }}</p>
+      }
+      @for (cls of album.diagnosisLearning(); track cls.condition) {
+        <div class="learn-class">
+          <h3 class="learn-class__head">{{ 'condition.' + cls.condition | t }} <span class="learn-class__count">({{ cls.images.length }})</span></h3>
+          <div class="learn-grid">
+            @for (img of cls.images; track img.imageId) {
+              <button type="button" class="learn-thumb" [title]="img.title + ' · ' + img.owner" (click)="viewing.set(img.url)">
+                <img [src]="img.url" alt="" />
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <p class="caveat-note">{{ 'album.caveat' | t }}</p>
+    </section>
+
+    <app-image-viewer [src]="viewing()" (closed)="viewing.set(null)" />

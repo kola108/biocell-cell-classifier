@@ -1,0 +1,10 @@
+    <div class="row">
+      <label>
+        API base URL
+        <input type="text" [value]="apiBaseUrl()" (input)="onBaseUrl($event)" />
+      </label>
+      <button type="button" (click)="check.emit()">Check status</button>
+    </div>
+    @if (statusText()) {
+      <p class="status">{{ statusText() }}</p>
+    }

@@ -1,0 +1,6 @@
+/* App shell styling lives in global styles.scss so the shared form/result
+   classes also apply inside presentational components. */
+:host {
+  display: block;
+  min-height: 100vh;
+}

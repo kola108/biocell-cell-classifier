@@ -1,0 +1,58 @@
+    <div class="diag-eq">
+      <button type="button" class="diag-eq__head" (click)="toggle()" [attr.aria-expanded]="expanded()">
+        <svg class="diag-eq__chevron" [class.diag-eq__chevron--open]="expanded()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+          <path d="M9 18l6-6-6-6" />
+        </svg>
+        <span>{{ titleKey() | t }}</span>
+        @if (activeCount() > 0) {
+          <span class="diag-eq__count">{{ activeCount() }}</span>
+        }
+      </button>
+      @if (expanded()) {
+        <div class="diag-eq__body">
+          <div class="equalizer">
+            @if (paired()) {
+              <div class="eq-row">
+                <span class="eq-label">{{ 'condition.' + (conditions()[0] ?? '') | t }}</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  [value]="pairedActive()"
+                  (input)="setPaired($event)"
+                  [attr.aria-label]="'condition.' + (conditions()[0] ?? '') | t"
+                />
+                <span class="eq-val">{{ pairedActive() }}%</span>
+              </div>
+              <div class="eq-row eq-row--derived">
+                <span class="eq-label">{{ 'condition.' + (conditions()[1] ?? '') | t }}</span>
+                <span class="eq-mirror"><span class="eq-mirror__fill" [style.width.%]="pairedPassive()"></span></span>
+                <span class="eq-val">{{ pairedPassive() }}%</span>
+              </div>
+            } @else {
+              @for (c of conditions(); track c) {
+                <div class="eq-row">
+                  <span class="eq-label">{{ 'condition.' + c | t }}</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    [value]="value(c)"
+                    (input)="set(c, $event)"
+                    [attr.aria-label]="'condition.' + c | t"
+                  />
+                  <span class="eq-val">{{ value(c) }}%</span>
+                </div>
+              }
+            }
+            <div class="eq-actions">
+              <button type="button" class="eq-correct" (click)="emitSave()" [disabled]="busy()">
+                {{ busy() ? ('action.saving' | t) : (saveKey() | t) }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>

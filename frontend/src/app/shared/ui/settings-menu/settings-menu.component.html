@@ -1,0 +1,18 @@
+    <div class="settings">
+      <button
+        type="button"
+        class="icon-btn"
+        [class.active]="open()"
+        [attr.aria-expanded]="open()"
+        aria-label="Settings"
+        (click)="toggle()"
+      >
+        ⚙
+      </button>
+      @if (open()) {
+        <button type="button" class="settings-backdrop" aria-label="Close settings" (click)="close()"></button>
+        <div class="settings-panel" role="menu">
+          <ng-content />
+        </div>
+      }
+    </div>

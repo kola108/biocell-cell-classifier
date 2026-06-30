@@ -1,0 +1,30 @@
+    @if (entries().length === 0) {
+      <p class="hint">{{ 'credits.empty' | t }}</p>
+    } @else {
+      <div class="credits-table-wrap">
+        <table class="credits-table">
+          <thead>
+            <tr>
+              <th>{{ 'credits.col.when' | t }}</th>
+              <th>{{ 'credits.col.user' | t }}</th>
+              <th>{{ 'credits.col.reason' | t }}</th>
+              <th class="credits-num">{{ 'credits.col.change' | t }}</th>
+              <th class="credits-num">{{ 'credits.col.balance' | t }}</th>
+              <th>{{ 'credits.col.by' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of entries(); track e.id) {
+              <tr>
+                <td>{{ when(e.at) }}</td>
+                <td>{{ e.username }}</td>
+                <td>{{ 'credits.reason.' + e.reason | t }}</td>
+                <td class="credits-num" [class.credits-pos]="e.delta > 0" [class.credits-neg]="e.delta < 0">{{ signed(e.delta) }}</td>
+                <td class="credits-num">{{ e.balanceAfter }}</td>
+                <td>{{ e.by }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }

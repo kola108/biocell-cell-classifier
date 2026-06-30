@@ -1,0 +1,37 @@
+    <div class="lang-switch" role="group" aria-label="Language">
+      @for (l of languages(); track l.code) {
+        <button
+          type="button"
+          class="lang-opt"
+          [class.is-on]="l.code === current()"
+          [attr.aria-pressed]="l.code === current()"
+          [attr.aria-label]="l.label"
+          [title]="l.label"
+          (click)="selected.emit(l.code)"
+        >
+          <svg class="flag" viewBox="0 0 24 16" width="20" height="13" aria-hidden="true">
+            @switch (l.code) {
+              @case ('en') {
+                <rect width="24" height="16" fill="#fff" />
+                <rect x="9" width="6" height="16" fill="#c8102e" />
+                <rect y="5" width="24" height="6" fill="#c8102e" />
+              }
+              @case ('ru') {
+                <rect width="24" height="16" fill="#fff" />
+                <rect y="5.33" width="24" height="5.33" fill="#0039a6" />
+                <rect y="10.66" width="24" height="5.34" fill="#d52b1e" />
+              }
+              @case ('uk') {
+                <rect width="24" height="8" fill="#0057b7" />
+                <rect y="8" width="24" height="8" fill="#ffd700" />
+              }
+              @case ('pl') {
+                <rect width="24" height="8" fill="#fff" />
+                <rect y="8" width="24" height="8" fill="#dc143c" />
+              }
+            }
+          </svg>
+          <span class="lang-code">{{ l.label }}</span>
+        </button>
+      }
+    </div>

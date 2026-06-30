@@ -1,0 +1,31 @@
+<div class="slides" role="dialog" aria-modal="true" [attr.aria-label]="'cnav.choose' | t">
+  <div class="slides__backdrop"></div>
+  <div class="slides__bar slides__bar--top">
+    <span class="slides__title">{{ 'cnav.choose' | t }}</span>
+    <span class="slides__count">{{ index() + 1 }} / {{ count() }}</span>
+    <button type="button" class="cam__close" (click)="closed.emit()" [attr.aria-label]="'common.close' | t" [title]="'common.close' | t">×</button>
+  </div>
+
+  <div class="slides__stage">
+    @if (current(); as url) {
+      <img [src]="url" alt="" />
+    }
+  </div>
+
+  <div class="slides__marks">
+    <span class="slides__mark" [class.is-set]="left() !== null">{{ 'cnav.left' | t }}: {{ left() !== null ? left()! + 1 : '—' }}</span>
+    <span class="slides__mark" [class.is-set]="right() !== null">{{ 'cnav.right' | t }}: {{ right() !== null ? right()! + 1 : '—' }}</span>
+  </div>
+
+  <div class="slides__bar slides__bar--bottom">
+    <button type="button" (click)="prev()" [disabled]="index() <= 0" [attr.aria-label]="'cnav.prev' | t" [title]="'cnav.prev' | t">‹</button>
+    <input type="range" min="0" [max]="maxIndex()" step="1" [value]="index()" (input)="onScrub($event)" [attr.aria-label]="'cnav.scrub' | t" />
+    <button type="button" (click)="next()" [disabled]="index() >= maxIndex()" [attr.aria-label]="'cnav.next' | t" [title]="'cnav.next' | t">›</button>
+  </div>
+
+  <div class="slides__bar slides__bar--actions">
+    <button type="button" class="ga ga--good" (click)="markLeft()">{{ 'cnav.markLeft' | t }}</button>
+    <button type="button" class="ga ga--bad" (click)="markRight()">{{ 'cnav.markRight' | t }}</button>
+    <button type="button" class="cam__shoot" (click)="onSave()" [disabled]="!canSave()">{{ 'action.save' | t }}</button>
+  </div>
+</div>

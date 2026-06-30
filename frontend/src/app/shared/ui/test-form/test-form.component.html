@@ -1,0 +1,260 @@
+    <form class="test-form" (submit)="onSubmit($event)">
+      <div class="tf-sticky">
+        <div class="tf-header">
+          <h2>{{ (mode() === 'edit' ? 'form.editProbe' : 'form.newProbe') | t }}</h2>
+          <button type="button" class="tf-close" (click)="cancelled.emit()" [attr.aria-label]="'common.close' | t" [title]="'common.close' | t">×</button>
+        </div>
+        @if (canManageMarks()) {
+          <aside class="tf-guide" aria-label="How teaching works">
+            <div class="tf-guide__title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
+              {{ 'tf.guide.title' | t }}
+            </div>
+            <ol class="tf-guide__steps">
+              <li>{{ 'tf.guide.step1' | t }}</li>
+              <li>{{ 'tf.guide.step2' | t }}</li>
+            </ol>
+            <p class="tf-guide__note">{{ 'tf.guide.optional' | t }}</p>
+          </aside>
+        }
+      </div>
+      <label>
+        {{ 'form.title' | t }}
+        <input type="text" [value]="title()" (input)="onTitle($event)" aria-label="Title" />
+      </label>
+      <label>
+        {{ 'form.description' | t }}
+        <textarea rows="2" [value]="description()" (input)="onDescription($event)" aria-label="Description"></textarea>
+      </label>
+
+      <div class="img-groups">
+        @for (group of groups; track group.mag) {
+          <div class="img-group">
+            <div class="img-group__head">
+              <span class="img-label">{{ group.label }}</span>
+              @if (canManageMarks()) {
+                <span class="group-actions">
+                  <button type="button" class="ga ga--good" (click)="markGroupAll(group.mag, true)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                    {{ 'action.allGood' | t }}
+                  </button>
+                  <button type="button" class="ga ga--bad" (click)="markGroupAll(group.mag, false)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                    {{ 'action.allBad' | t }}
+                  </button>
+                  <button type="button" class="ga ga--teach" (click)="teachGroup.emit(group.mag)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" /><rect x="10" y="10" width="4" height="4" /><path d="M10 3v3M14 3v3M10 18v3M14 18v3M18 10h3M18 14h3M3 10h3M3 14h3" /></svg>
+                    {{ 'action.teachAll' | t }}
+                  </button>
+                </span>
+              }
+            </div>
+            <div class="preview-grid">
+              @if (loadingImages()) {
+                <div class="preview preview--loading"><app-spinner label="Loading images" /></div>
+              }
+              @for (p of existingFor(group.mag); track p.id) {
+                <div class="preview">
+                  <button type="button" class="preview__open" aria-label="Preview image" (click)="openExisting(p)">
+                    <img [src]="p.url" alt="" />
+                  </button>
+                  <button type="button" class="preview-remove" aria-label="Remove image" (click)="removeExisting(p.id)">×</button>
+                  <span
+                    class="mark-badge"
+                    [class.mark-badge--bad]="p.acceptable === false"
+                    [class.mark-badge--unmarked]="p.acceptable === null"
+                  >{{ (p.acceptable === true ? 'verdict.good' : p.acceptable === false ? 'verdict.bad' : 'verdict.unmarked') | t }}</span>
+                  @if (p.taughtAt || p.diagnosisTaughtAt) {
+                    <div class="train-badges">
+                      @if (p.taughtAt) {
+                        <span class="train-badge train-badge--verify" [title]="'img.taughtTitle' | t">✓ {{ 'img.taught' | t }}</span>
+                      }
+                      @if (p.diagnosisTaughtAt) {
+                        <span class="train-badge train-badge--diag" [title]="'img.inDiagnosisTitle' | t">⌖ {{ 'img.inDiagnosis' | t }}</span>
+                      }
+                    </div>
+                  }
+                  @if (canManageMarks()) {
+                    <div class="img-mark">
+                      <button type="button" [class.is-on]="p.acceptable === true" (click)="mark(p.id, true)">{{ 'action.good' | t }}</button>
+                      <button type="button" [class.is-on]="p.acceptable === false" (click)="mark(p.id, false)">{{ 'action.bad' | t }}</button>
+                      <button type="button" class="img-teach" [disabled]="p.acceptable === null" (click)="teach(p.id)">
+                        {{ p.taughtAt ? '✓ ' + ('action.teach' | t) : ('action.teach' | t) }}
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+              @for (n of newFor(group.mag); track n.url) {
+                <div class="preview">
+                  <button type="button" class="preview__open" aria-label="Preview image" (click)="openNew(n)">
+                    <img [src]="n.url" alt="" />
+                  </button>
+                  <button type="button" class="preview-remove" aria-label="Remove image" (click)="removeNew(n.index)">×</button>
+                  <span
+                    class="mark-badge"
+                    [class.mark-badge--bad]="n.acceptable === false"
+                    [class.mark-badge--unmarked]="n.acceptable === null"
+                  >{{ n.acceptable === true ? ('verdict.good' | t) : n.acceptable === false ? ('verdict.bad' | t) : 'new' }}</span>
+                  @if (canManageMarks()) {
+                    <div class="img-mark">
+                      <button type="button" [class.is-on]="n.acceptable === true" (click)="markNew(n.index, true)">{{ 'action.good' | t }}</button>
+                      <button type="button" [class.is-on]="n.acceptable === false" (click)="markNew(n.index, false)">{{ 'action.bad' | t }}</button>
+                    </div>
+                  }
+                </div>
+              }
+              <label class="preview-add" [title]="'Add ' + group.label + ' images'">
+                <input type="file" multiple accept="image/png,image/jpeg,image/webp" [attr.aria-label]="'Add ' + group.label + ' images'" (change)="onFiles($event, group.mag)" hidden />
+                <span aria-hidden="true">＋</span>
+                <span class="preview-add__label">Add</span>
+              </label>
+              <button type="button" class="preview-add preview-add--cam" [title]="'camera.title' | t" (click)="openCamera(group.mag)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" />
+                </svg>
+                <span class="preview-add__label">{{ 'camera.use' | t }}</span>
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="cnav">
+        <div class="cnav__head">
+          <span class="img-label">{{ 'cnav.title' | t }}</span>
+          <label class="cnav__define">
+            <input type="file" accept="video/mp4,video/webm,video/x-ms-wmv,video/*,.wmv" (change)="onVideoFile($event)" [disabled]="extractingFrames()" hidden />
+            @if (extractingFrames()) {
+              <app-spinner />
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.6v6.8a1 1 0 0 1-1.45.88L15 14M5 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" /></svg>
+            }
+            {{ (convertingVideo() ? 'cnav.converting' : 'cnav.define') | t }}
+          </label>
+        </div>
+
+        @if (videoError(); as ve) {
+          <p class="msg cnav__video-error">{{ ve | t }}</p>
+        }
+
+        @if (mergeFailed()) {
+          <p class="msg">{{ 'cnav.overlayFailed' | t }}</p>
+        }
+
+        @if (allNuclearPairs().length > 0) {
+          <div class="cnav__pairs">
+            @for (pair of allNuclearPairs(); track pair.id) {
+              <div class="cnav__pair">
+                @if (mergedUrl(pair.id); as url) {
+                  <button type="button" class="cnav__merged" (click)="openMerged(pair)" [title]="'cnav.openOverlay' | t" [attr.aria-label]="'cnav.openOverlay' | t">
+                    <img [src]="url" alt="" />
+                  </button>
+                } @else {
+                  <span class="cnav__merging"><app-spinner /></span>
+                }
+                <button type="button" class="preview-remove" aria-label="Remove pair" (click)="onRemovePair(pair.id)">×</button>
+                @if (pair.result) {
+                  <span class="cnav__result">{{ 'cnav.active' | t }} {{ pctOf(pair.result, 'Active nuclei') }} · {{ 'cnav.passive' | t }} {{ pctOf(pair.result, 'Passive nuclei') }}</span>
+                }
+              </div>
+            }
+          </div>
+          <p class="cnav__legend">
+            <span class="cnav__dot cnav__dot--left"></span>{{ 'cnav.legendLeft' | t }}
+            <span class="cnav__dot cnav__dot--right"></span>{{ 'cnav.legendRight' | t }}
+            <span class="cnav__dot cnav__dot--both"></span>{{ 'cnav.legendBoth' | t }}
+          </p>
+          <p class="cnav__hint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
+            {{ (mode() === 'edit' ? 'cnav.analyzeFromCard' : 'cnav.uploadOnSave') | t }}
+          </p>
+        } @else {
+          <p class="cnav__hint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
+            {{ 'cnav.empty' | t }}
+          </p>
+        }
+
+        @if (canManageMarks()) {
+          <app-diagnosis-equalizer [conditions]="nuclearClasses" titleKey="cnav.teachTitle" saveKey="cnav.teachSave" [paired]="true" [initial]="nuclearWeights()" [busy]="busy()" (save)="teachNuclear.emit($event)" />
+        }
+      </div>
+
+      <app-questionnaire [initial]="questionnaire()" [busy]="busy()" (save)="onQuestionnaireSave($event)" />
+
+      <div class="notes">
+        <label>
+          {{ 'notes.title' | t }}
+          <textarea
+            rows="3"
+            [value]="notes()"
+            (input)="onNotes($event)"
+            [disabled]="!canManageMarks()"
+            [attr.aria-label]="'notes.title' | t"
+            [placeholder]="(canManageMarks() ? 'notes.placeholder' : 'notes.readonly') | t"
+          ></textarea>
+        </label>
+        @if (canManageMarks()) {
+          <small class="hint">{{ 'notes.hint' | t }}</small>
+          @if (mode() === 'edit') {
+            <button type="button" class="notes__save" (click)="onNotesSave()" [disabled]="busy()">{{ 'notes.save' | t }}</button>
+          }
+        }
+      </div>
+
+      @if (canManageMarks()) {
+        <app-diagnosis-equalizer
+          [conditions]="conditions"
+          [initial]="diagnoses()"
+          [busy]="busy()"
+          (save)="onEqualizerSave($event)"
+        />
+        @if (mode() !== 'edit' && pendingDiagnosesCount() > 0) {
+          <small class="hint">{{ 'diag.pending' | t: { n: pendingDiagnosesCount() } }}</small>
+        }
+      }
+
+      <small class="form-warn">{{ 'form.maxImages' | t: { mb: maxMb(), max: maxImages() } }}</small>
+      @if (sizeError()) {
+        <p class="msg">{{ sizeError() }}</p>
+      }
+      @if (error()) {
+        <p class="msg">{{ error() }}</p>
+      }
+      <div class="test-form__actions">
+        <button type="submit" [disabled]="busy() || !canSubmit()">
+          @if (busy()) {
+            <app-spinner />
+          }
+          {{ (busy() ? 'action.saving' : 'action.save') | t }}
+        </button>
+        <button type="button" class="logout" (click)="cancelled.emit()">{{ 'action.cancel' | t }}</button>
+      </div>
+    </form>
+
+    <app-image-viewer
+      [src]="viewing()?.url ?? null"
+      [canMark]="canManageMarks() && (viewing()?.markable ?? false)"
+      [acceptable]="viewing()?.acceptable ?? null"
+      (mark)="onViewerMark($event)"
+      (closed)="viewing.set(null)"
+    />
+
+    @if (cameraMag(); as mag) {
+      <app-camera-capture (captured)="onCameraCapture($event)" (closed)="cameraMag.set(null)" />
+    }
+
+    @if (nuclearFrames().length > 0) {
+      <app-nuclear-position [frames]="nuclearFrames()" (save)="onNuclearSave($event)" (closed)="closeNuclear()" />
+    }
+
+    @if (mergingPair()) {
+      <div class="merging-overlay" role="status" aria-live="polite">
+        <div class="merging-overlay__box">
+          <app-spinner />
+          <span>{{ 'cnav.merging' | t }}</span>
+          <span class="merging-overlay__bar"><span class="merging-overlay__fill"></span></span>
+        </div>
+      </div>
+    }

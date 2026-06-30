@@ -1,0 +1,9 @@
+    <ul class="scores">
+      @for (entry of entries(); track entry[0]) {
+        <li>
+          <span class="lbl">{{ entry[0] }}</span>
+          <span class="bar"><span class="fill" [style.width.%]="entry[1] * 100"></span></span>
+          <span class="val">{{ pct(entry[1]) }}</span>
+        </li>
+      }
+    </ul>

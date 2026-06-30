@@ -1,0 +1,20 @@
+    <form class="login" (submit)="onSubmit($event)">
+      <h1 class="login-title">{{ 'login.title' | t }}</h1>
+      <label>
+        {{ 'login.username' | t }}
+        <input type="text" autocomplete="username" [value]="username()" (input)="onUsername($event)" />
+      </label>
+      <label>
+        {{ 'login.password' | t }}
+        <input type="password" autocomplete="current-password" [value]="password()" (input)="onPassword($event)" />
+      </label>
+      <button type="submit" [disabled]="busy()">
+        @if (busy()) {
+          <app-spinner />
+        }
+        {{ (busy() ? 'login.signingIn' : 'login.signIn') | t }}
+      </button>
+      @if (error()) {
+        <p class="msg">{{ error() }}</p>
+      }
+    </form>

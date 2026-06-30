@@ -1,0 +1,50 @@
+    <button type="button" class="logout" (click)="openManage()">Manage users</button>
+
+    @if (open()) {
+      <div class="modal">
+        <div class="modal-backdrop"></div>
+        <div class="modal__panel">
+          @if (formMode(); as mode) {
+            <app-user-form
+              [mode]="mode"
+              [busy]="users.isSaving()"
+              [error]="users.error()"
+              [initialUsername]="editing()?.username ?? ''"
+              [initialRole]="editing()?.role ?? 'user'"
+              (save)="onSave($event)"
+              (cancelled)="formMode.set(null)"
+            />
+          } @else {
+            <h2>Users</h2>
+            @if (users.isLoading()) {
+              <div class="loading-row"><app-spinner [large]="true" /><span>Loading…</span></div>
+            } @else {
+              <app-user-list
+                [users]="users.users()"
+                [currentUsername]="auth.user()?.username ?? null"
+                (edit)="openEdit($event)"
+                (remove)="askDelete($event)"
+                (setCredits)="onSetCredits($event)"
+              />
+            }
+            @if (users.error()) {
+              <p class="msg">{{ users.error() }}</p>
+            }
+            <div class="test-form__actions">
+              <button type="button" (click)="openAdd()">Add user</button>
+              <button type="button" class="logout" (click)="close()">Close</button>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    @if (pendingDelete(); as u) {
+      <app-confirm-dialog
+        [message]="'Delete user &quot;' + u.username + '&quot;? This cannot be undone.'"
+        confirmLabel="Delete"
+        [danger]="true"
+        (confirmed)="confirmDelete()"
+        (cancelled)="pendingDelete.set(null)"
+      />
+    }

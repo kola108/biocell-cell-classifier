@@ -1,0 +1,33 @@
+<main class="page">
+  @if (auth.isAuthenticated()) {
+    <header class="app-header app-header--bar">
+      <div class="header-actions">
+        <app-account-container />
+        <app-settings-menu>
+          <div class="settings-section">
+            <span class="settings-label">{{ 'menu.language' | t }}</span>
+            <app-language-switcher [languages]="i18n.languages" [current]="i18n.lang()" (selected)="i18n.setLang($event)" />
+          </div>
+          <div class="settings-section">
+            <span class="settings-label">{{ 'menu.theme' | t }}</span>
+            <app-theme-toggle-container />
+          </div>
+          @if (auth.isAdmin()) {
+            <div class="settings-section">
+              <span class="settings-label">{{ 'menu.server' | t }}</span>
+              <app-connection-container />
+            </div>
+            <div class="settings-section">
+              <span class="settings-label">{{ 'menu.users' | t }}</span>
+              <app-users-admin-container />
+            </div>
+          }
+        </app-settings-menu>
+      </div>
+    </header>
+  }
+
+  <router-outlet />
+
+  <p class="caveat-foot">{{ 'app.caveat' | t }}</p>
+</main>

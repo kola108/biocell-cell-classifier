@@ -1,0 +1,36 @@
+    <form class="test-form" (submit)="onSubmit($event)">
+      <h2>{{ mode() === 'edit' ? 'Edit user' : 'New user' }}</h2>
+      <label>
+        Username
+        <input type="text" [value]="username()" (input)="onUsername($event)" [disabled]="mode() === 'edit'" aria-label="Username" />
+      </label>
+      <label>
+        Password
+        <input
+          type="password"
+          [value]="password()"
+          (input)="onPassword($event)"
+          [placeholder]="mode() === 'edit' ? 'leave blank to keep current' : 'at least 4 characters'"
+          aria-label="Password"
+        />
+      </label>
+      <label>
+        Role
+        <select (change)="onRole($event)" aria-label="Role">
+          <option value="user" [selected]="role() === 'user'">user</option>
+          <option value="admin" [selected]="role() === 'admin'">admin</option>
+        </select>
+      </label>
+      @if (error()) {
+        <p class="msg">{{ error() }}</p>
+      }
+      <div class="test-form__actions">
+        <button type="submit" [disabled]="busy() || !canSubmit()">
+          @if (busy()) {
+            <app-spinner />
+          }
+          {{ busy() ? 'Saving…' : 'Save' }}
+        </button>
+        <button type="button" class="logout" (click)="cancelled.emit()">Cancel</button>
+      </div>
+    </form>

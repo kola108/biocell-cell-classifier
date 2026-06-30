@@ -1,0 +1,96 @@
+    <section class="card chat">
+      <h2>Communication</h2>
+      <p class="hint">{{ auth.isAdmin() ? 'Chat with your users and review their diagnosis-permission requests.' : 'Chat with the admin — share images and ask to unlock diagnosis on a probe.' }}</p>
+      @if (comm.error()) {
+        <p class="msg">{{ comm.error() }}</p>
+      }
+      @if (comm.notice()) {
+        <p class="hint">{{ comm.notice() }}</p>
+      }
+
+      <div class="chat-layout" [class.chat-layout--admin]="auth.isAdmin()">
+        @if (auth.isAdmin()) {
+          <aside class="chat-list">
+            @if (comm.conversations().length === 0) {
+              <p class="hint">No conversations yet.</p>
+            }
+            @for (c of comm.conversations(); track c.user) {
+              <button type="button" class="chat-list__item" [class.is-active]="comm.activeUser() === c.user" (click)="open(c.user)">
+                <span class="chat-list__user">{{ c.user }}</span>
+                <span class="chat-list__last">{{ c.lastBody }}</span>
+                @if (c.pendingRequests > 0) {
+                  <span class="chat-badge" [attr.aria-label]="c.pendingRequests + ' pending requests'">{{ c.pendingRequests }}</span>
+                }
+              </button>
+            }
+          </aside>
+        }
+
+        <div class="chat-main">
+          @if (auth.isAdmin() && !comm.activeUser()) {
+            <p class="hint chat-empty">Select a conversation to start chatting.</p>
+          } @else {
+            @if (comm.isLoading()) {
+              <div class="loading-row"><app-spinner /><span>Loading…</span></div>
+            }
+            <div class="chat-thread">
+              @for (m of comm.messages(); track m.id) {
+                <div class="chat-msg" [class.chat-msg--mine]="mine(m)">
+                  <div class="chat-msg__meta">{{ m.sender }} · {{ at(m) }}</div>
+                  @if (m.kind === 'request') {
+                    <div class="chat-request">
+                      <span class="chat-request__title">🔓 Permission request{{ m.testTitle ? ' — ' + m.testTitle : '' }}</span>
+                      <p>{{ m.body }}</p>
+                      @if (m.testId) {
+                        <button type="button" class="chat-link" (click)="viewProbe(m)">View probe images →</button>
+                      }
+                      @if (m.requestStatus === 'pending') {
+                        @if (auth.isAdmin()) {
+                          <div class="chat-request__actions">
+                            <button type="button" (click)="approve(m.id)">Approve</button>
+                            <button type="button" class="logout" (click)="deny(m.id)">Deny</button>
+                          </div>
+                        } @else {
+                          <span class="chat-status">Pending the admin's decision…</span>
+                        }
+                      } @else {
+                        <span class="chat-status" [class.chat-status--ok]="m.requestStatus === 'approved'" [class.chat-status--no]="m.requestStatus === 'denied'">
+                          {{ m.requestStatus === 'approved' ? '✓ Approved — diagnosis unlocked' : '✕ Denied' }}
+                        </span>
+                      }
+                    </div>
+                  } @else {
+                    @if (m.body) {
+                      <p class="chat-bubble">{{ m.body }}</p>
+                    }
+                    @if (attachmentUrl(m.id); as url) {
+                      <button type="button" class="chat-img" aria-label="View image" (click)="viewing.set(url)">
+                        <img [src]="url" alt="Shared image" />
+                      </button>
+                    }
+                  }
+                </div>
+              }
+              @if (comm.messages().length === 0 && !comm.isLoading()) {
+                <p class="hint">No messages yet.</p>
+              }
+            </div>
+
+            <div class="chat-composer">
+              <textarea rows="2" [value]="draft()" (input)="onDraft($event)" placeholder="Write a message…" aria-label="Message"></textarea>
+              <div class="chat-composer__row">
+                <label class="chat-attach" [title]="attachmentName() || 'Attach an image'">
+                  <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onFile($event)" hidden aria-label="Attach image" />
+                  <span aria-hidden="true">📎</span> {{ attachmentName() || 'Image' }}
+                </label>
+                <button type="button" [disabled]="comm.isSending() || (!draft().trim() && !attachment())" (click)="send()">
+                  {{ comm.isSending() ? 'Sending…' : 'Send' }}
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <app-image-viewer [src]="viewing()" (closed)="viewing.set(null)" />
+    </section>

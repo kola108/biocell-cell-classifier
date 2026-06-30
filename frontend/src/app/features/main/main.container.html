@@ -1,0 +1,65 @@
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" class="tab" [class.tab--active]="tab() === 'album'" [attr.aria-selected]="tab() === 'album'" (click)="tab.set('album')">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
+        {{ 'nav.album' | t }}
+      </button>
+      <button type="button" role="tab" class="tab" [class.tab--active]="tab() === 'communication'" [attr.aria-selected]="tab() === 'communication'" (click)="tab.set('communication')">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+        {{ 'nav.communication' | t }}
+        @if (auth.isAdmin() && comm.pendingRequests() > 0) {
+          <span class="chat-badge" [attr.aria-label]="comm.pendingRequests() + ' pending requests'">{{ comm.pendingRequests() }}</span>
+        }
+      </button>
+      <button type="button" role="tab" class="tab" [class.tab--active]="tab() === 'statistics'" [attr.aria-selected]="tab() === 'statistics'" (click)="tab.set('statistics')">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M3 3v18h18" /><path d="M7 16v-4M12 16v-7M17 16v-10" /></svg>
+        {{ 'nav.statistics' | t }}
+      </button>
+      @if (auth.isAdmin()) {
+        <button type="button" role="tab" class="tab" [class.tab--active]="tab() === 'learning'" [attr.aria-selected]="tab() === 'learning'" (click)="tab.set('learning')">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z" /><path d="M6 12v5c0 1 2.7 2 6 2s6-1 6-2v-5" /></svg>
+          {{ 'nav.learning' | t }}
+        </button>
+        <button type="button" role="tab" class="tab" [class.tab--active]="tab() === 'credits'" [attr.aria-selected]="tab() === 'credits'" (click)="tab.set('credits')">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6" /><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></svg>
+          {{ 'nav.credits' | t }}
+        </button>
+        <button type="button" role="tab" class="tab" [class.tab--active]="tab() === 'physiology'" [attr.aria-selected]="tab() === 'physiology'" (click)="tab.set('physiology')">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><circle cx="5" cy="6" r="2" /><circle cx="19" cy="9" r="2" /><circle cx="9" cy="18" r="2" /><path d="M7 6h6M17 11l-6 5M11 8v8" /></svg>
+          {{ 'nav.physiology' | t }}
+        </button>
+      }
+    </div>
+
+    <div class="tab-panel">
+      @if (tab() === 'album') {
+        @if (opened(); as g) {
+          <app-album-container [dateKey]="g.date" [owner]="g.owner" [startCreate]="createOnOpen()" [openTest]="openTestId()" (back)="closeDetail()" />
+        } @else {
+          <section class="card">
+            <h2>{{ (auth.isAdmin() ? 'album.allAlbums' : 'album.yourAlbum') | t }}</h2>
+            @if (album.isLoading()) {
+              <div class="loading-row"><app-spinner [large]="true" /><span>{{ 'common.loading' | t }}</span></div>
+            }
+            @if (album.error()) {
+              <p class="msg">{{ album.error() }}</p>
+            }
+            <app-album-groups [groups]="groups()" (open)="openGroup($event)" (add)="addProbe()" />
+          </section>
+        }
+      } @else if (tab() === 'statistics') {
+        <section class="card">
+          <h2>{{ 'nav.statistics' | t }}</h2>
+          <app-statistics [tests]="album.tests()" [isAdmin]="auth.isAdmin()" />
+        </section>
+      } @else if (tab() === 'communication') {
+        <app-communication-container (openProbe)="openProbe($event)" />
+      } @else if (tab() === 'credits') {
+        <app-credits-container />
+      } @else if (tab() === 'physiology') {
+        <section class="card">
+          <app-physiology-container />
+        </section>
+      } @else {
+        <app-learning-container />
+      }
+    </div>

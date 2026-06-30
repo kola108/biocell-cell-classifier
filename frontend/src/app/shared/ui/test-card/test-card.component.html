@@ -1,0 +1,114 @@
+    <figure
+      class="test-card"
+      [class.test-card--editable]="canManage()"
+      [attr.role]="canManage() ? 'button' : null"
+      [attr.tabindex]="canManage() ? 0 : null"
+      [attr.aria-label]="canManage() ? 'Open ' + test().title : null"
+      (click)="onCardActivate()"
+      (keydown.enter)="onCardActivate()"
+      (keydown.space)="onCardActivate()"
+    >
+      <div class="test-card__top">
+        <span class="test-date">{{ date() }}</span>
+      </div>
+
+      <div class="test-card__status">
+        <span class="mag-badge">{{ magSummary() }}</span>
+        @if (showVerdict()) {
+          <span
+            class="accept-badge"
+            [class.accept-badge--bad]="verdict() === 'bad'"
+            [class.accept-badge--unmarked]="verdict() === 'unmarked'"
+          >
+            {{ (verdict() === 'good' ? 'verdict.good' : verdict() === 'bad' ? 'verdict.bad' : 'verdict.unmarked') | t }}
+          </span>
+        }
+      </div>
+
+      @if (canRequestAccess() && !diagnosable() && test().images.length > 0) {
+        <button type="button" class="request-access" aria-label="Request diagnosis access" (click)="onRequestAccess($event)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true">
+            <path d="M7 11V7a5 5 0 0 1 9.9-1" /><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M12 15v3" />
+          </svg>
+          {{ 'card.requestAccess' | t }}
+        </button>
+      }
+
+      <figcaption>
+        @if (showVerdict() && hasDiagnoses()) {
+          <span class="dx-flag" [title]="'card.diagnosisTaughtTitle' | t" [attr.aria-label]="'card.diagnosisTaught' | t">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="40" height="40" aria-hidden="true">
+              <rect x="7.4" y="3.4" width="3.2" height="2.9" rx="0.9" />
+              <path d="M9 6.3V9" />
+              <path d="M9 9a6 6 0 0 1 6 6 6 6 0 0 1 -6 6" />
+              <path d="M9 13h3.2" />
+              <path d="M5.5 21h9.5" />
+            </svg>
+          </span>
+        }
+        <span class="test-name">{{ test().title }}</span>
+        <span class="test-owner">{{ 'card.by' | t: { owner: test().owner } }}</span>
+        <span class="test-time">{{ time() }}</span>
+        <div class="test-actions">
+          @if (canAnalyze()) {
+            <button type="button" class="icon-btn icon-btn--sm" aria-label="Analyze" title="Analyze (verify images)" (click)="onAnalyze($event)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+                <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          }
+          @if (canDiagnose()) {
+            <button
+              type="button"
+              class="icon-btn icon-btn--sm"
+              aria-label="Diagnose"
+              [disabled]="!diagnosable()"
+              [title]="diagnosable() ? 'Diagnose this probe' : 'Diagnose unlocks once every image is verified good (or admin grants access)'"
+              (click)="onDiagnose($event)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+                <path d="M9 11a3 3 0 1 0 6 0 3 3 0 0 0-6 0z" /><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z" />
+              </svg>
+            </button>
+          }
+          @if (hasNuclear()) {
+            <button
+              type="button"
+              class="icon-btn icon-btn--sm"
+              [attr.aria-label]="'cnav.analyze' | t"
+              [title]="'cnav.analyze' | t"
+              (click)="onAnalyzeNuclear($event)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+                <path d="M3 3v18h18" /><path d="M7 14l4-4 3 3 5-6" />
+              </svg>
+            </button>
+          }
+          <button
+            type="button"
+            class="icon-btn icon-btn--sm"
+            [disabled]="!canReport()"
+            [attr.aria-label]="'report.title' | t"
+            [title]="(canReport() ? 'report.open' : 'report.locked') | t"
+            (click)="onReport($event)"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h8M8 9h2" />
+            </svg>
+          </button>
+          @if (canManage()) {
+            <button type="button" class="icon-btn icon-btn--sm" aria-label="Edit" title="Edit" (click)="$event.stopPropagation(); edit.emit()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+                <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+              </svg>
+            </button>
+            <button type="button" class="icon-btn icon-btn--sm" aria-label="Delete" title="Delete" (click)="onRemove($event)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+                <path d="M3 6h18" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" />
+                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+              </svg>
+            </button>
+          }
+        </div>
+      </figcaption>
+    </figure>

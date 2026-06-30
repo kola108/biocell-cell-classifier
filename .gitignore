@@ -1,0 +1,60 @@
+node_modules/
+dist/
+data/
+tmp/
+*.log
+.DS_Store
+.angular/
+
+# --- Secrets, credentials & local config (NEVER commit) ---
+# Environment files (keep the *.example templates).
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!.env.*.example
+!**/.env.example
+!**/.env.*.example
+# Credentials / user stores (keep the *.example templates).
+users.json
+**/users.json
+!users.example.json
+!**/users.example.json
+secrets/
+*.secret
+*.secrets
+secrets.json
+credentials.json
+*.credentials.json
+auth.json
+*.token
+.npmrc
+# Local-only config (machine/editor specific).
+*.local
+*.local.json
+.claude/settings.local.json
+# Keys & certificates.
+*.key
+*.pem
+*.crt
+*.cer
+*.der
+*.pfx
+*.p12
+*.keystore
+*.jks
+id_rsa*
+id_ed25519*
+
+# never commit model artifacts or real cell images
+*.model.json
+/packages/*/data/
+
+# ONNX backbone weights (large; fetched via `npm run fetch-model`)
+*.onnx
+/packages/server/models/
+
+# local data backups (training images, model snapshots)
+backups/
+*.color-backup

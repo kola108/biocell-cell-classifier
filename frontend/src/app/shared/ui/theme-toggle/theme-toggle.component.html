@@ -1,0 +1,3 @@
+    <button type="button" class="theme-toggle" [attr.aria-label]="label()" (click)="toggleTheme.emit()">
+      {{ theme() === 'dark' ? '☀︎' : '☾' }}
+    </button>

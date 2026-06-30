@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- cell membrane (blobby) -->
+  <path d="M30 5c8-2 15 2 20 7s9 11 8 19c-1 9 3 14-2 21s-15 9-24 8-19-5-24-14S4 30 9 22s12-15 21-17z"
+        fill="#bdeaf7" stroke="#1f6fd0" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- nucleus -->
+  <circle cx="34" cy="28" r="10.5" fill="#bdeaf7" stroke="#f4c430" stroke-width="3.2"/>
+  <path d="M30 25c2-2 5-1 6 1s-1 5-3 5" fill="none" stroke="#f4c430" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- mitochondrion -->
+  <ellipse cx="20" cy="40" rx="7.5" ry="4" fill="#bdeaf7" stroke="#1f6fd0" stroke-width="2.6"/>
+  <path d="M16 40c2-2 5 2 8 0" fill="none" stroke="#e8533f" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- ER / curved strands -->
+  <path d="M44 34c5 1 9 5 10 10M41 39c4 1 7 4 8 8" fill="none" stroke="#1f6fd0" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- ribosome dots -->
+  <circle cx="29" cy="46" r="2.7" fill="#bdeaf7" stroke="#1f6fd0" stroke-width="2.2"/>
+  <circle cx="36" cy="50" r="2.7" fill="#bdeaf7" stroke="#1f6fd0" stroke-width="2.2"/>
+  <circle cx="24" cy="20" r="1.8" fill="#1f6fd0"/>
+  <circle cx="48" cy="24" r="1.8" fill="#1f6fd0"/>
+</svg>

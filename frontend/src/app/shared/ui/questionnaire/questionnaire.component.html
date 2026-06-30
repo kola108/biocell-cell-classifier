@@ -1,0 +1,162 @@
+    <div class="qn">
+      <button type="button" class="qn__head" (click)="toggle()" [attr.aria-expanded]="expanded()">
+        <svg class="qn__chevron" [class.qn__chevron--open]="expanded()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+          <path d="M9 18l6-6-6-6" />
+        </svg>
+        <span>{{ 'q.title' | t }}</span>
+        @if (saved()) {
+          <span class="qn__done" aria-hidden="true">✓</span>
+        }
+      </button>
+      @if (expanded()) {
+        <div class="qn__body">
+          <label class="qn__field">
+            <span>{{ 'q.sex' | t }} *</span>
+            <select (change)="setSex($event)" [attr.aria-label]="'q.sex' | t">
+              <option value="" disabled [selected]="sex() === null">{{ 'q.sex.select' | t }}</option>
+              @for (sx of sexes; track sx) {
+                <option [value]="sx" [selected]="sex() === sx">{{ 'q.sex.' + sx | t }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="qn__field">
+            <span>{{ 'q.age' | t }}</span>
+            <input type="number" min="0" max="120" step="1" [value]="age() ?? ''" (input)="setAge($event)" [attr.aria-label]="'q.age' | t" />
+          </label>
+
+          @for (section of areaSections; track section.key) {
+            <div class="qn__section">
+              <div class="qn__section-head">
+                <span>{{ 'q.section.' + section.key | t }}</span>
+                <button type="button" class="qn__add" (click)="addRow(section)">+ {{ 'q.add' | t }}</button>
+              </div>
+              @for (row of rows(section.key); track $index) {
+                <div class="qn__row">
+                  @if (section.hasYear) {
+                    <input class="qn__year" type="number" min="1920" max="2100" step="1" [value]="row.year ?? ''" (input)="setRowYear(section.key, $index, $event)" [attr.placeholder]="'q.year' | t" [attr.aria-label]="'q.year' | t" />
+                  }
+                  <select (change)="setRowArea(section.key, $index, $event)" [attr.aria-label]="'q.section.' + section.key | t">
+                    @for (a of section.areas; track a) {
+                      <option [value]="a" [selected]="a === row.area">{{ 'q.area.' + a | t }}</option>
+                    }
+                  </select>
+                  <select (change)="setRowSeverity(section.key, $index, $event)" [attr.aria-label]="'q.severity' | t">
+                    @for (sv of severities; track sv) {
+                      <option [value]="sv" [selected]="sv === row.severity">{{ 'q.severity.' + sv | t }}</option>
+                    }
+                  </select>
+                  <button type="button" class="qn__remove" (click)="removeRow(section.key, $index)" [attr.aria-label]="'q.remove' | t">×</button>
+                </div>
+              }
+            </div>
+          }
+
+          <div class="qn__section">
+            <div class="qn__section-head">
+              <span>{{ 'q.section.badHabits' | t }}</span>
+              <button type="button" class="qn__add" (click)="addHabit()">+ {{ 'q.add' | t }}</button>
+            </div>
+            @for (h of habitRows(); track $index) {
+              <div class="qn__row">
+                <select (change)="setHabitType($index, $event)" [attr.aria-label]="'q.section.badHabits' | t">
+                  @for (t of habits; track t) {
+                    <option [value]="t" [selected]="t === h.type">{{ 'q.habit.' + t | t }}</option>
+                  }
+                </select>
+                <select (change)="setHabitFreq($index, $event)" [attr.aria-label]="'q.freq' | t">
+                  @for (f of frequencies; track f) {
+                    <option [value]="f" [selected]="f === h.frequency">{{ 'q.freq.' + f | t }}</option>
+                  }
+                </select>
+                <button type="button" class="qn__remove" (click)="removeHabit($index)" [attr.aria-label]="'q.remove' | t">×</button>
+              </div>
+            }
+          </div>
+
+          @for (item of triageItems; track item.key) {
+            @if (gateVisible(item.gate)) {
+              <label class="qn__field">
+                <span>{{ 'q.item.' + item.key | t }}</span>
+                <select (change)="setSingle(item.key, $event)" [attr.aria-label]="'q.item.' + item.key | t">
+                  <option value="" [selected]="singleValue(item.key) === ''">—</option>
+                  @for (lvl of triageLevels; track lvl) {
+                    <option [value]="lvl" [selected]="lvl === singleValue(item.key)">{{ 'q.triage.' + lvl | t }}</option>
+                  }
+                </select>
+              </label>
+            }
+          }
+
+          @for (item of yesnoItems; track item.key) {
+            @if (gateVisible(item.gate)) {
+              <label class="qn__field">
+                <span>{{ 'q.item.' + item.key | t }}</span>
+                <select (change)="setSingle(item.key, $event)" [attr.aria-label]="'q.item.' + item.key | t">
+                  <option value="" [selected]="singleValue(item.key) === ''">—</option>
+                  <option value="yes" [selected]="singleValue(item.key) === 'yes'">{{ 'q.yesno.yes' | t }}</option>
+                  <option value="no" [selected]="singleValue(item.key) === 'no'">{{ 'q.yesno.no' | t }}</option>
+                </select>
+              </label>
+            }
+          }
+
+          @for (item of numberItems; track item.key) {
+            @if (gateVisible(item.gate)) {
+              <label class="qn__field">
+                <span>{{ 'q.item.' + item.key | t }}</span>
+                <input type="number" min="0" max="50" step="1" [value]="singleValue(item.key)" (input)="setSingle(item.key, $event)" [attr.aria-label]="'q.item.' + item.key | t" />
+              </label>
+            }
+          }
+
+          @if (gateVisible('female')) {
+            <label class="qn__field">
+              <span>{{ 'q.item.cyclicity' | t }}</span>
+              <select (change)="setSingle('cyclicity', $event)" [attr.aria-label]="'q.item.cyclicity' | t">
+                <option value="" [selected]="singleValue('cyclicity') === ''">—</option>
+                @for (c of cyclicityOptions; track c) {
+                  <option [value]="c" [selected]="c === singleValue('cyclicity')">{{ 'q.cyclicity.' + c | t }}</option>
+                }
+              </select>
+            </label>
+
+            <div class="qn__section">
+              <div class="qn__section-head">
+                <span>{{ 'q.section.qualityOfPregnancy' | t }}</span>
+                <button type="button" class="qn__add" (click)="addQop()">+ {{ 'q.add' | t }}</button>
+              </div>
+              @for (lvl of qopRows(); track $index) {
+                <div class="qn__row">
+                  <select (change)="setQop($index, $event)" [attr.aria-label]="'q.section.qualityOfPregnancy' | t">
+                    @for (l of triageLevels; track l) {
+                      <option [value]="l" [selected]="l === lvl">{{ 'q.qop.' + l | t }}</option>
+                    }
+                  </select>
+                  <button type="button" class="qn__remove" (click)="removeQop($index)" [attr.aria-label]="'q.remove' | t">×</button>
+                </div>
+              }
+            </div>
+          }
+
+          <label class="qn__field">
+            <span>{{ 'q.notes' | t }}</span>
+            <textarea rows="3" maxlength="2000" [value]="notes()" (input)="setNotes($event)" [attr.placeholder]="'q.notes.placeholder' | t" [attr.aria-label]="'q.notes' | t"></textarea>
+          </label>
+
+          <label class="qn__gdpr">
+            <input type="checkbox" [checked]="consent()" (change)="setConsent($event)" />
+            <span>{{ 'q.gdpr' | t }}</span>
+          </label>
+
+          @if (!valid()) {
+            <small class="hint">{{ 'q.required' | t }}</small>
+          }
+          <div class="eq-actions">
+            <button type="button" class="eq-correct" (click)="emitSave()" [disabled]="busy() || !valid()">
+              {{ (busy() ? 'action.saving' : 'q.save') | t }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>

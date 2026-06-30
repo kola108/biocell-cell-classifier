@@ -1,0 +1,6 @@
+    <app-connection-form
+      [apiBaseUrl]="config.apiBaseUrl()"
+      [statusText]="statusText()"
+      (baseUrlChange)="config.setBaseUrl($event)"
+      (check)="model.refreshStatus()"
+    />

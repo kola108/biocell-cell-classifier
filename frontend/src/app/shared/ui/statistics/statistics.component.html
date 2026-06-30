@@ -1,0 +1,80 @@
+    @if (total() === 0) {
+      <p class="hint">No probes yet.</p>
+    } @else {
+      <div class="stat-tiles">
+        <div class="stat-tile"><span class="stat-num">{{ total() }}</span><span class="stat-cap">Probes</span></div>
+        <div class="stat-tile stat-tile--good"><span class="stat-num">{{ good() }}</span><span class="stat-cap">Good</span></div>
+        <div class="stat-tile stat-tile--bad"><span class="stat-num">{{ bad() }}</span><span class="stat-cap">Bad</span></div>
+        <div class="stat-tile"><span class="stat-num">{{ unmarked() }}</span><span class="stat-cap">Unmarked</span></div>
+        <div class="stat-tile"><span class="stat-num">{{ images() }}</span><span class="stat-cap">Images</span></div>
+        @if (isAdmin()) {
+          <div class="stat-tile"><span class="stat-num">{{ taught() }}</span><span class="stat-cap">Added to AI</span></div>
+        }
+      </div>
+
+      <h3 class="stat-h">By category (images)</h3>
+      <table class="stat-table">
+        <tbody>
+          @for (c of byCategory(); track c.label) {
+            <tr>
+              <td>{{ c.label }}</td>
+              <td class="stat-r">{{ c.count }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <h3 class="stat-h">When (by date)</h3>
+      <table class="stat-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th class="stat-r">Probes</th>
+            <th class="stat-r">Good</th>
+            <th class="stat-r">Bad</th>
+            @if (isAdmin()) {
+              <th class="stat-r">Added to AI</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of byDate(); track d.date) {
+            <tr>
+              <td>{{ d.label }}</td>
+              <td class="stat-r">{{ d.total }}</td>
+              <td class="stat-r">{{ d.good }}</td>
+              <td class="stat-r">{{ d.bad }}</td>
+              @if (isAdmin()) {
+                <td class="stat-r">{{ d.taught }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      @if (isAdmin()) {
+        <h3 class="stat-h">By user</h3>
+        <table class="stat-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th class="stat-r">Probes</th>
+              <th class="stat-r">Good</th>
+              <th class="stat-r">Bad</th>
+              <th class="stat-r">Added to AI</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of byUser(); track u.owner) {
+              <tr>
+                <td>{{ u.owner }}</td>
+                <td class="stat-r">{{ u.total }}</td>
+                <td class="stat-r">{{ u.good }}</td>
+                <td class="stat-r">{{ u.bad }}</td>
+                <td class="stat-r">{{ u.taught }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    }

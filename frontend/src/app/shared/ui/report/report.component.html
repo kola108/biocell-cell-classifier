@@ -1,0 +1,113 @@
+    <div class="report">
+      <div class="tf-header">
+        <h2>{{ 'report.title' | t }}</h2>
+        <button type="button" class="tf-close" (click)="closed.emit()" [attr.aria-label]="'common.close' | t" [title]="'common.close' | t">×</button>
+      </div>
+
+      <!-- Section 1 — general info -->
+      <section class="report__section">
+        <h3>{{ 'report.section.general' | t }}</h3>
+        <div class="report__row">
+          <span class="report__label">{{ 'report.patientName' | t }}</span>
+          @if (canEdit()) {
+            <input type="text" [value]="patientName()" (input)="onName($event)" [attr.aria-label]="'report.patientName' | t" />
+          } @else {
+            <span class="report__value">{{ patientName() || '—' }}</span>
+          }
+        </div>
+        <div class="report__row">
+          <span class="report__label">{{ 'q.sex' | t }}</span>
+          @if (canEdit()) {
+            <select (change)="onSex($event)" [attr.aria-label]="'q.sex' | t">
+              <option value="" [selected]="!sex()">{{ 'q.sex.select' | t }}</option>
+              @for (s of sexes; track s) {
+                <option [value]="s" [selected]="s === sex()">{{ 'q.sex.' + s | t }}</option>
+              }
+            </select>
+          } @else {
+            <span class="report__value">{{ sex() ? ('q.sex.' + sex() | t) : '—' }}</span>
+          }
+        </div>
+        <div class="report__row">
+          <span class="report__label">{{ 'report.age' | t }}</span>
+          @if (canEdit()) {
+            <input type="number" min="0" max="120" [value]="age() ?? ''" (input)="onAge($event)" [attr.aria-label]="'report.age' | t" />
+          } @else {
+            <span class="report__value">{{ age() ?? '—' }}</span>
+          }
+        </div>
+      </section>
+
+      <!-- Section 2 — disease matches -->
+      <section class="report__section">
+        <h3>{{ 'report.section.diseases' | t }}</h3>
+        @if (canEdit()) {
+          @for (d of diseases(); track $index) {
+            <div class="report__disease">
+              <select (change)="setDiseaseCondition($index, $event)" [attr.aria-label]="'report.condition' | t">
+                @for (c of conditions; track c) {
+                  <option [value]="c" [selected]="c === d.condition">{{ 'condition.' + c | t }}</option>
+                }
+              </select>
+              <input type="number" min="0" max="100" [value]="d.percent" (input)="setDiseasePercent($index, $event)" [attr.aria-label]="'report.percent' | t" />
+              <span>%</span>
+              <button type="button" class="preview-remove" (click)="removeDisease($index)" [attr.aria-label]="'report.removeDisease' | t">×</button>
+            </div>
+          }
+          <button type="button" class="logout report__add" (click)="addDisease()">+ {{ 'report.addDisease' | t }}</button>
+        } @else {
+          @if (diseases().length > 0) {
+            <ul class="report__diseases">
+              @for (d of diseases(); track d.condition) {
+                <li>{{ 'condition.' + d.condition | t }} — <strong>{{ d.percent }}%</strong></li>
+              }
+            </ul>
+          } @else {
+            <p class="report__empty">{{ 'report.noDiseases' | t }}</p>
+          }
+        }
+      </section>
+
+      <!-- Section 3 — biophysical (electro-active nuclei → biological age) -->
+      <section class="report__section">
+        <h3>{{ 'report.section.biophysical' | t }}</h3>
+        <div class="report__row">
+          <span class="report__label">{{ 'report.nucleiActive' | t }}</span>
+          @if (canEdit()) {
+            <input type="number" min="0" max="100" [value]="nucleiActivePercent() ?? ''" (input)="onNuclei($event)" [attr.aria-label]="'report.nucleiActive' | t" />
+          } @else {
+            <span class="report__value">{{ nucleiActivePercent() !== null ? nucleiActivePercent() + '%' : '—' }}</span>
+          }
+        </div>
+        <div class="report__row">
+          <span class="report__label">{{ 'report.biologicalAge' | t }}</span>
+          @if (canEdit()) {
+            <input type="number" min="0" max="150" [value]="biologicalAge() ?? ''" (input)="onBioAge($event)" [attr.aria-label]="'report.biologicalAge' | t" />
+          } @else {
+            <span class="report__value">{{ biologicalAge() ?? '—' }}</span>
+          }
+        </div>
+      </section>
+
+      <!-- Section 4 — specialist notes -->
+      <section class="report__section">
+        <h3>{{ 'report.section.notes' | t }}</h3>
+        @if (canEdit()) {
+          <textarea rows="3" [value]="notes()" (input)="onNotes($event)" [attr.aria-label]="'report.section.notes' | t"></textarea>
+        } @else {
+          <p class="report__value report__notes">{{ notes() || '—' }}</p>
+        }
+      </section>
+
+      <div class="report__actions">
+        @if (canEdit()) {
+          <button type="button" (click)="onSave()" [disabled]="busy()">{{ (busy() ? 'action.saving' : 'report.save') | t }}</button>
+        }
+        <button type="button" class="report__download" (click)="onDownload()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
+          {{ 'report.download' | t }}
+        </button>
+        <button type="button" class="logout" (click)="regenerate.emit()" [disabled]="busy()" [title]="'report.regenerateHint' | t">{{ 'report.regenerate' | t }}</button>
+        <button type="button" class="logout" (click)="closed.emit()">{{ 'common.close' | t }}</button>
+      </div>
+    </div>

@@ -1,0 +1,36 @@
+<div class="cam" role="dialog" aria-modal="true" [attr.aria-label]="'camera.title' | t">
+  <div class="cam__backdrop"></div>
+  <div class="cam__bar cam__bar--top">
+    <span class="cam__title">{{ 'camera.title' | t }}</span>
+    @if (devices().length > 1) {
+      <select (change)="onSelectDevice($event)" [value]="selectedDeviceId()" [attr.aria-label]="'camera.select' | t">
+        @for (d of devices(); track d.deviceId; let i = $index) {
+          <option [value]="d.deviceId">{{ d.label || ('camera.device' | t) + ' ' + (i + 1) }}</option>
+        }
+      </select>
+    }
+    <button type="button" class="cam__close" (click)="close()" [attr.aria-label]="'common.close' | t" [title]="'common.close' | t">×</button>
+  </div>
+
+  <div class="cam__stage">
+    <video #preview autoplay playsinline muted></video>
+    @if (error(); as e) {
+      <div class="cam__error">
+        <p>
+          @switch (e) {
+            @case ('denied') { {{ 'camera.denied' | t }} }
+            @case ('busy') { {{ 'camera.busy' | t }} }
+            @case ('notfound') { {{ 'camera.notfound' | t }} }
+            @case ('no-api') { {{ 'camera.unavailable' | t }} }
+            @default { {{ 'camera.error' | t }} }
+          }
+        </p>
+        <button type="button" class="cam__shoot" (click)="retry()">{{ 'camera.retry' | t }}</button>
+      </div>
+    }
+  </div>
+
+  <div class="cam__bar cam__bar--bottom">
+    <button type="button" class="cam__shoot" (click)="capture()" [disabled]="!ready()">{{ 'camera.capture' | t }}</button>
+  </div>
+</div>

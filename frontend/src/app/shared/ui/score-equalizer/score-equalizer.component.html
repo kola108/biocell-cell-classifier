@@ -1,0 +1,26 @@
+    <div class="equalizer">
+      @for (row of rows(); track row.key) {
+        <div class="eq-row">
+          <span class="eq-label">{{ row.key }}</span>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            [value]="row.value"
+            (input)="set(row.key, $event)"
+            [attr.aria-label]="'Adjust ' + row.key"
+          />
+          <span class="eq-val">{{ row.value }}%</span>
+        </div>
+      }
+      <div class="eq-actions">
+        <span class="eq-hint">Correcting as: <strong>{{ topLabel() }}</strong></span>
+        <button type="button" class="eq-correct" (click)="correct.emit(topLabel())" [disabled]="busy()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true">
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+          {{ busy() ? 'Correcting…' : 'Correct' }}
+        </button>
+      </div>
+    </div>

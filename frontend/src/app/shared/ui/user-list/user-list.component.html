@@ -1,0 +1,52 @@
+    <table class="user-table">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Role</th>
+          <th>Credits</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (u of users(); track u.username) {
+          <tr>
+            <td>{{ u.username }}</td>
+            <td>{{ u.role }}</td>
+            <td>
+              @if (u.role === 'admin') {
+                <span class="muted-dash" title="Admins don't use credits">—</span>
+              } @else {
+                <span class="credits-cell">
+                  <input
+                    #creditsInput
+                    type="number"
+                    min="0"
+                    step="1"
+                    class="credits-input"
+                    [value]="u.credits"
+                    [attr.aria-label]="'Credits for ' + u.username"
+                  />
+                  <button type="button" class="logout" title="Save credits (recorded in the Credits history)" (click)="onSaveCredits(u, creditsInput.value)">Save</button>
+                </span>
+              }
+            </td>
+            <td class="user-row-actions">
+              <button type="button" class="logout" (click)="edit.emit(u)">Edit</button>
+              <button
+                type="button"
+                class="logout"
+                [disabled]="u.username === currentUsername()"
+                [title]="u.username === currentUsername() ? 'You cannot delete your own account' : 'Delete user'"
+                (click)="remove.emit(u)"
+              >
+                Delete
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4" class="hint">No users yet.</td>
+          </tr>
+        }
+      </tbody>
+    </table>

@@ -1,0 +1,3 @@
+    <div class="login-page">
+      <app-login-form [busy]="auth.isAuthenticating()" [error]="auth.error()" (login)="onLogin($event)" />
+    </div>

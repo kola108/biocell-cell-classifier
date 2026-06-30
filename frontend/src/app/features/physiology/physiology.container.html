@@ -1,0 +1,63 @@
+    <div class="physio">
+      <h2>{{ 'physio.title' | t }}</h2>
+      <p class="hint">{{ 'physio.intro' | t }}</p>
+
+      @if (store.isLoading()) {
+        <p class="hint">{{ 'common.loading' | t }}</p>
+      } @else {
+        <table class="physio__table">
+          <thead>
+            <tr>
+              <th>{{ 'physio.from' | t }}</th>
+              <th>{{ 'physio.to' | t }}</th>
+              <th>{{ 'physio.weight' | t }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track $index) {
+              <tr>
+                <td>
+                  <select (change)="setFrom($index, $event)" [attr.aria-label]="'physio.from' | t">
+                    @for (c of conditions; track c) {
+                      <option [value]="c" [selected]="c === row.from">{{ 'condition.' + c | t }}</option>
+                    }
+                  </select>
+                </td>
+                <td>
+                  <select (change)="setTo($index, $event)" [attr.aria-label]="'physio.to' | t">
+                    @for (c of conditions; track c) {
+                      <option [value]="c" [selected]="c === row.to">{{ 'condition.' + c | t }}</option>
+                    }
+                  </select>
+                </td>
+                <td class="physio__weight">
+                  <input type="number" min="0" max="100" [value]="pct(row.weight)" (input)="setWeight($index, $event)" [attr.aria-label]="'physio.weight' | t" />
+                  <span>%</span>
+                </td>
+                <td>
+                  <button type="button" class="preview-remove" (click)="removeRow($index)" [attr.aria-label]="'physio.remove' | t">×</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="hint">{{ 'physio.empty' | t }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <div class="physio__actions">
+          <button type="button" class="logout" (click)="addRow()">+ {{ 'physio.add' | t }}</button>
+          <button type="button" (click)="save()" [disabled]="store.isSaving()">{{ (store.isSaving() ? 'action.saving' : 'physio.save') | t }}</button>
+          <button type="button" class="logout" (click)="reset()">{{ 'physio.reset' | t }}</button>
+        </div>
+
+        @if (store.message(); as m) {
+          <p class="msg">{{ m }}</p>
+        }
+        @if (store.error(); as e) {
+          <p class="msg msg--error">{{ e }}</p>
+        }
+      }
+    </div>

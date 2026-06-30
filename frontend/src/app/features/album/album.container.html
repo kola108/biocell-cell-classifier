@@ -1,0 +1,201 @@
+    <section class="card">
+      @if (dateKey()) {
+        <button type="button" class="back-link" (click)="back.emit()">← Back to album</button>
+        <h2>{{ heading() }}</h2>
+      } @else {
+        <h2>{{ auth.isAdmin() ? 'All albums' : 'Your tests' }}</h2>
+      }
+      @if (album.isLoading()) {
+        <div class="loading-row"><app-spinner [large]="true" /><span>{{ 'common.loading' | t }}</span></div>
+      }
+      @if (album.error()) {
+        <p class="msg">{{ album.error() }}</p>
+      }
+      <app-toast [message]="album.message()" (dismissed)="album.clearMessage()" />
+      @if (comm.notice()) {
+        <p class="hint">{{ comm.notice() }}</p>
+      }
+
+      <div class="album-grid">
+        @for (test of visibleTests(); track test.id) {
+          <app-test-card
+            [test]="test"
+            [canManage]="canManage(test)"
+            [showVerdict]="auth.isAdmin()"
+            [canAnalyze]="true"
+            [canDiagnose]="auth.isAdmin()"
+            [canRequestAccess]="canRequestAccess()"
+            (analyze)="askAnalyze(test)"
+            (diagnose)="askDiagnose(test)"
+            (analyzeNuclear)="askAnalyzeNuclear(test)"
+            (report)="onReportAction(test)"
+            (requestAccess)="askRequestAccess(test)"
+            (edit)="openEdit(test)"
+            (remove)="askRemove(test)"
+          />
+        }
+        <button type="button" class="add-card" aria-label="Add new test" (click)="openCreate()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" width="40" height="40">
+            <circle cx="12" cy="12" r="10" stroke-dasharray="3 3" /><path d="M12 8v8M8 12h8" />
+          </svg>
+          <span>{{ 'action.addNew' | t }}</span>
+        </button>
+      </div>
+      <p class="caveat-note">{{ 'album.caveat' | t }}</p>
+    </section>
+
+    @if (reportModel(); as rep) {
+      <div class="modal">
+        <div class="modal-backdrop"></div>
+        <div class="modal__panel modal__panel--lg">
+          <app-report
+            [report]="rep"
+            [canEdit]="auth.isAdmin()"
+            [busy]="album.isSaving()"
+            (save)="onSaveReport($event)"
+            (download)="onDownloadReport($event)"
+            (regenerate)="onRegenerate()"
+            (closed)="closeReport()"
+          />
+        </div>
+      </div>
+    }
+
+    @if (formMode(); as mode) {
+      <div class="modal">
+        <div class="modal-backdrop"></div>
+        <div class="modal__panel modal__panel--lg">
+          <app-test-form
+            [mode]="mode"
+            [busy]="album.isSaving()"
+            [error]="album.error()"
+            [initialTitle]="editing()?.title ?? ''"
+            [initialDescription]="editing()?.description ?? ''"
+            [initialSystem]="editing()?.system ?? 'General'"
+            [canManageMarks]="auth.isAdmin()"
+            [diagnoses]="editing()?.diagnoses ?? {}"
+            [questionnaire]="editing()?.questionnaire ?? null"
+            [initialNotes]="editing()?.notes ?? ''"
+            [nuclearPairs]="album.editNuclearPairs()"
+            [nuclearWeights]="editing()?.nuclearWeights ?? {}"
+            [existingImages]="album.editImages()"
+            [loadingImages]="album.isLoadingImages()"
+            [maxImageBytes]="album.maxUploadBytes()"
+            [maxImages]="album.maxImagesPerRequest()"
+            (save)="onSave($event)"
+            (markImage)="onMarkImage($event)"
+            (teachImage)="onTeachImage($event)"
+            (markGroup)="onMarkGroup($event)"
+            (teachGroup)="onTeachGroup($event)"
+            (saveDiagnoses)="onSaveDiagnoses($event)"
+            (saveQuestionnaire)="onSaveQuestionnaire($event)"
+            (saveNotes)="onSaveNotes($event)"
+            (addNuclearPair)="onAddNuclearPair($event)"
+            (removeNuclearPair)="onRemoveNuclearPair($event)"
+            (teachNuclear)="onTeachNuclear($event)"
+            (cancelled)="closeForm()"
+          />
+        </div>
+      </div>
+    }
+
+    @if (album.analysis(); as a) {
+      <div class="modal">
+        <div class="modal-backdrop"></div>
+        <div class="modal__panel">
+          <h2>Analysis — {{ a.test.title }}</h2>
+          @for (r of a.results; track r.imageId ?? $index) {
+            <div class="result">
+              <p class="verdict">
+                Image {{ $index + 1 }} <span class="conf">({{ r.magnification }})</span>: <strong>{{ r.label }}</strong>
+                <span class="conf">({{ pct(r.confidence) }})</span>
+              </p>
+              @if (auth.isAdmin()) {
+                <app-score-equalizer
+                  [scores]="r.scores"
+                  [busy]="album.isCorrecting()"
+                  (correct)="onCorrect(r.imageId ?? '', $index, $event)"
+                />
+              } @else {
+                <app-score-bars [scores]="r.scores" />
+              }
+            </div>
+          }
+          <p class="caveat-note">⚠️ Estimates only — not for clinical or diagnostic use.</p>
+          <div class="test-form__actions">
+            <button type="button" (click)="album.clearAnalysis()">{{ 'common.close' | t }}</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (album.isAnalyzing()) {
+      <div class="modal">
+        <div class="modal-backdrop"></div>
+        <div class="modal__panel">
+          <div class="loading-row"><app-spinner [large]="true" /><span>Analyzing…</span></div>
+        </div>
+      </div>
+    }
+
+    @if (album.diagnosis(); as d) {
+      <div class="modal">
+        <div class="modal-backdrop"></div>
+        <div class="modal__panel">
+          <h2>Diagnosis — {{ d.test.title }}</h2>
+          <p class="hint">How strongly the probe's cells fit each learned condition.</p>
+          <app-score-bars [scores]="diagScores(d.conditions)" />
+          <p class="caveat-note">⚠️ Estimates only — not for clinical or diagnostic use.</p>
+          <div class="test-form__actions">
+            <button type="button" (click)="album.clearDiagnosis()">{{ 'common.close' | t }}</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (album.nuclearResult(); as nr) {
+      <div class="modal">
+        <div class="modal-backdrop"></div>
+        <div class="modal__panel">
+          <h2>{{ 'cnav.title' | t }}</h2>
+          <p class="hint">{{ 'cnav.resultHint' | t }}</p>
+          <app-score-bars [scores]="nr.result" />
+          @if (album.nuclearBiologicalAge(); as bioAge) {
+            <p class="cnav__bioage">{{ 'cnav.biologicalAge' | t: { age: bioAge } }}</p>
+            <p class="hint">{{ 'cnav.biologicalAgeHint' | t }}</p>
+          }
+          <p class="caveat-note">{{ 'album.caveat' | t }}</p>
+          <div class="test-form__actions">
+            <button type="button" (click)="album.clearNuclearResult()">{{ 'common.close' | t }}</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (album.isNuclearAnalyzing()) {
+      <div class="modal">
+        <div class="modal-backdrop"></div>
+        <div class="modal__panel">
+          <div class="loading-row"><app-spinner [large]="true" /><span>{{ 'cnav.analyzing' | t }}</span></div>
+        </div>
+      </div>
+    }
+
+    @if (album.isDiagnosing()) {
+      <div class="modal">
+        <div class="modal-backdrop"></div>
+        <div class="modal__panel">
+          <div class="loading-row"><app-spinner [large]="true" /><span>Diagnosing…</span></div>
+        </div>
+      </div>
+    }
+
+    @if (pending(); as p) {
+      <app-confirm-dialog
+        [message]="p.message"
+        [confirmLabel]="p.confirmLabel"
+        [danger]="p.danger"
+        (confirmed)="runConfirm()"
+        (cancelled)="cancelConfirm()"
+      />
+    }
