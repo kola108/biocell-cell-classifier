@@ -103,10 +103,15 @@ problem, so it is the default and the only path the watchdog keeps alive.
    - Login reminder: use the admin / user accounts from `packages/server/data/users.json` (local, gitignored; created via `npm run hash-password`). Don't publish real credentials.
    - The PC must stay on. Everything is self-healing: PM2 keeps the server up (auto-restart on crash, resurrect on login), the Funnel runs as a service, and the watchdog re-enables both every 3 min. First request after idle may take ~30 s while the TLS cert wakes.
 
-## Verify before finishing
-- `GET /v1/health` over the **public URL** returns `{ ok: true }` (confirms the funnel + server end-to-end). The cert may need a wake-up, so allow up to ~30 s:
-  `Invoke-RestMethod https://desktop-hn4d5vb.tail12b2e7.ts.net/v1/health -TimeoutSec 30`
-- And the SPA loads: `Invoke-WebRequest https://desktop-hn4d5vb.tail12b2e7.ts.net/ -UseBasicParsing` returns 200.
+## Verify before finishing (MUST test the EXTERNAL path — not the local one)
+⚠️ A `curl`/`Invoke-RestMethod` to the `ts.net` URL **from this machine is a false positive**: MagicDNS
+resolves the name to the node's internal `100.x` and reaches it locally even when Funnel is NOT public.
+Always verify with an **external resolver**:
+1. **Public DNS must resolve to Funnel ingress IPs (185.40.234.x / 2a00:dd80::), NOT `100.x` and NOT NXDOMAIN:**
+   `curl -s "https://dns.google/resolve?name=desktop-hn4d5vb.tail12b2e7.ts.net&type=A"` → expect `"Status":0` with `185.40.234.x` answers. `Status:3` (NXDOMAIN) or a `100.x` answer means Funnel is **not** public → external users can't connect.
+2. **If NXDOMAIN / not public:** the HTTPS cert probably isn't provisioned. Run `& "C:\Program Files\Tailscale\tailscale.exe" cert desktop-hn4d5vb.tail12b2e7.ts.net` (this triggers Tailscale to publish the public record), then `tailscale funnel --https=443 off ; tailscale funnel --bg 3000`, and re-check step 1. **Delete any `*.crt`/`*.key` the command writes to the repo dir — never commit keys.**
+3. **Hit the public ingress IP directly** (true external path): `curl -s -o NUL -w "%{http_code}" --resolve "desktop-hn4d5vb.tail12b2e7.ts.net:443:<ingressIP>" https://desktop-hn4d5vb.tail12b2e7.ts.net/v1/health` → expect `200`.
+- Then the SPA loads: `Invoke-WebRequest https://desktop-hn4d5vb.tail12b2e7.ts.net/ -UseBasicParsing` returns 200.
 
 ## Stability (keep it reachable)
 - A **watchdog** scheduled task ("BioCell Watchdog", `scripts/watchdog.ps1`) runs every 3 min: if the server is down it `pm2 resurrect` + restarts `biocell`; if the **Tailscale funnel** is off it re-enables it (`funnel --bg 3000`); then it pings the public URL to keep its TLS warm. Recreate with `schtasks /Create /TN "BioCell Watchdog" /TR "powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File E:\Claude\scripts\watchdog.ps1" /SC MINUTE /MO 3 /F`.
