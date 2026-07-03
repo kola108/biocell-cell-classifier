@@ -27,13 +27,14 @@ const TEST: AlbumTest = {
 
 describe('TestCardComponent', () => {
   function render(
-    over: { canManage?: boolean; showVerdict?: boolean; canDiagnose?: boolean; canRequestAccess?: boolean; test?: AlbumTest } = {},
+    over: { canManage?: boolean; showVerdict?: boolean; canDiagnose?: boolean; canAiAnalyze?: boolean; canRequestAccess?: boolean; test?: AlbumTest } = {},
   ): ComponentFixture<TestCardComponent> {
     const fixture = TestBed.createComponent(TestCardComponent);
     fixture.componentRef.setInput('test', over.test ?? TEST);
     fixture.componentRef.setInput('canManage', over.canManage ?? false);
     fixture.componentRef.setInput('showVerdict', over.showVerdict ?? false);
     fixture.componentRef.setInput('canDiagnose', over.canDiagnose ?? true);
+    fixture.componentRef.setInput('canAiAnalyze', over.canAiAnalyze ?? false);
     fixture.componentRef.setInput('canRequestAccess', over.canRequestAccess ?? false);
     fixture.detectChanges();
     return fixture;
@@ -186,6 +187,29 @@ describe('TestCardComponent', () => {
     (el.querySelector('[aria-label="Edit"]') as HTMLButtonElement).click();
     (el.querySelector('[aria-label="Delete"]') as HTMLButtonElement).click();
     expect(fired).toEqual(['analyze', 'edit', 'remove']);
+  });
+
+  it('AI analyze (§4E) is hidden by default, shown when canAiAnalyze, enabled only for a verified-good probe', () => {
+    expect((render().nativeElement as HTMLElement).querySelector('[aria-label="AI analyze"]')).toBeNull();
+
+    const fixture = render({ canAiAnalyze: true });
+    let fired = 0;
+    fixture.componentInstance.aiAnalyze.subscribe(() => (fired += 1));
+    const btn = (fixture.nativeElement as HTMLElement).querySelector('[aria-label="AI analyze"]') as HTMLButtonElement;
+    expect(btn).toBeTruthy();
+    expect(btn.disabled).toBe(false);
+    btn.click();
+    expect(fired).toBe(1);
+
+    // a probe with any bad image → disabled; clicking it does nothing
+    const bad = { ...TEST, images: [img({ acceptable: true }), img({ acceptable: false })] };
+    const badFixture = render({ canAiAnalyze: true, test: bad });
+    let badFired = 0;
+    badFixture.componentInstance.aiAnalyze.subscribe(() => (badFired += 1));
+    const badBtn = (badFixture.nativeElement as HTMLElement).querySelector('[aria-label="AI analyze"]') as HTMLButtonElement;
+    expect(badBtn.disabled).toBe(true);
+    badBtn.click();
+    expect(badFired).toBe(0);
   });
 
   it('shows the nuclear-analyze action only when the probe has CNAV pairs, and emits', () => {

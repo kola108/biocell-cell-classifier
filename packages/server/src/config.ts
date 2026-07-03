@@ -15,6 +15,7 @@ const EnvSchema = z.object({
   CONVNEXT_ONNX_PATH: z.string().default('./models/convnextv2-tiny.onnx'),
   ALBUMS_DIR: z.string().default('./data/albums'),
   MESSAGES_DIR: z.string().default('./data/messages'),
+  CYTOMORPHOLOGY_DIR: z.string().default('./data/cytomorphology-params'),
   MAX_IMAGES_PER_REQUEST: z.coerce.number().int().positive().default(20),
   // Built Angular app to serve (so one origin/tunnel exposes UI + API). Empty = API only.
   STATIC_DIR: z.string().default(''),
@@ -24,6 +25,13 @@ const EnvSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
   // 'true'/'false', or a number of proxy hops to trust. Set when behind a tunnel/reverse proxy.
   TRUST_PROXY: z.string().default('false'),
+  // Optional — the server boots without it; the AI Observations route returns 503 until set.
+  ANTHROPIC_API_KEY: z.string().optional(),
+  // Models for the 4 parallel section agents and the 1 synthesis call (see ai-observation-service.ts).
+  // Default is claude-opus-4-8 for both; operators may set a cheaper model (e.g. claude-sonnet-5) for
+  // ANTHROPIC_AGENT_MODEL as an explicit cost/quality tradeoff — never changed automatically.
+  ANTHROPIC_AGENT_MODEL: z.string().default('claude-opus-4-8'),
+  ANTHROPIC_SYNTHESIS_MODEL: z.string().default('claude-opus-4-8'),
 });
 
 export interface AppConfig {
@@ -39,12 +47,16 @@ export interface AppConfig {
   convnextOnnxPath: string;
   albumsDir: string;
   messagesDir: string;
+  cytomorphologyDir: string;
   maxImagesPerRequest: number;
   staticDir: string;
   allowedOrigins: string[];
   maxUploadBytes: number;
   rateLimit: { windowMs: number; max: number };
   trustProxy: boolean | number;
+  anthropicApiKey: string | undefined;
+  anthropicAgentModel: string;
+  anthropicSynthesisModel: string;
 }
 
 const csv = (s: string): string[] =>
@@ -74,12 +86,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     convnextOnnxPath: e.CONVNEXT_ONNX_PATH,
     albumsDir: e.ALBUMS_DIR,
     messagesDir: e.MESSAGES_DIR,
+    cytomorphologyDir: e.CYTOMORPHOLOGY_DIR,
     maxImagesPerRequest: e.MAX_IMAGES_PER_REQUEST,
     staticDir: e.STATIC_DIR,
     allowedOrigins: csv(e.FRONTEND_ORIGINS),
     maxUploadBytes: e.MAX_UPLOAD_BYTES,
     rateLimit: { windowMs: e.RATE_LIMIT_WINDOW_MS, max: e.RATE_LIMIT_MAX },
     trustProxy: parseTrustProxy(e.TRUST_PROXY),
+    anthropicApiKey: e.ANTHROPIC_API_KEY,
+    anthropicAgentModel: e.ANTHROPIC_AGENT_MODEL,
+    anthropicSynthesisModel: e.ANTHROPIC_SYNTHESIS_MODEL,
   };
 }
 

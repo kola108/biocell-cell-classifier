@@ -11,7 +11,16 @@ describe('ModelStore', () => {
   it('refreshStatus populates both models’ status', async () => {
     const store = setup({
       health: () =>
-        Promise.resolve({ ok: true, modelLoaded: true, classes: ['a', 'b'], diagnosisLoaded: true, diagnosisClasses: ['Healthy'], nuclearLoaded: false, nuclearClasses: [] }),
+        Promise.resolve({
+          ok: true,
+          modelLoaded: true,
+          classes: ['a', 'b'],
+          diagnosisLoaded: true,
+          diagnosisClasses: ['Healthy'],
+          nuclearLoaded: false,
+          nuclearClasses: [],
+          aiObservationsAvailable: false,
+        }),
     });
     await store.refreshStatus();
     expect(store.modelLoaded()).toBe(true);

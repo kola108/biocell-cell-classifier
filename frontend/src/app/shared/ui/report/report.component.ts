@@ -7,6 +7,8 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
  * biophysical (electro-active nuclei % → biological age) and specialist notes.
  * Admins edit every field (values may diverge from the model); users see it
  * read-only. Both can download the PDF. The host gates opening on a filled age.
+ * §4E's AI narrative lives on `AlbumTest.aiObservations`, generated via its own
+ * standalone card action — not part of this report anymore.
  */
 @Component({
   selector: 'app-report',
@@ -18,6 +20,8 @@ export class ReportComponent {
   readonly report = input.required<ProbeReport>();
   readonly canEdit = input(false);
   readonly busy = input(false);
+  /** Surfaced from the store — the report modal has its own backdrop, so the album-level error banner is hidden behind it. */
+  readonly error = input<string | null>(null);
 
   readonly save = output<ProbeReport>();
   readonly download = output<ProbeReport>();

@@ -31,7 +31,7 @@ describe('ApiClient', () => {
     const p = api.health(base);
     const req = httpMock.expectOne(`${base}/health`);
     expect(req.request.method).toBe('GET');
-    req.flush({ ok: true, modelLoaded: true, classes: ['a'], diagnosisLoaded: false, diagnosisClasses: [], nuclearLoaded: false, nuclearClasses: [] });
+    req.flush({ ok: true, modelLoaded: true, classes: ['a'], diagnosisLoaded: false, diagnosisClasses: [], nuclearLoaded: false, nuclearClasses: [], aiObservationsAvailable: false });
     await p;
   });
 
@@ -345,5 +345,57 @@ describe('ApiClient', () => {
     expect(req.request.body).toEqual({ approve: true });
     req.flush({ message: { id: 'r1' } });
     await p;
+  });
+
+  // --- Cytomorphology reference parameters (§4E etalons) ---
+  it('cytomorphology-params: GET list, POST add (multipart), DELETE, GET image (blob)', async () => {
+    const list = api.listCytomorphologyParams(base);
+    let req = httpMock.expectOne(`${base}/cytomorphology-params`);
+    expect(req.request.method).toBe('GET');
+    req.flush({ params: [] });
+    await list;
+
+    const add = api.addCytomorphologyParam(base, 'Oval nuclear form', 'Smooth, symmetric outline.', file);
+    req = httpMock.expectOne(`${base}/cytomorphology-params`);
+    expect(req.request.method).toBe('POST');
+    const body = req.request.body as FormData;
+    expect(body.get('name')).toBe('Oval nuclear form');
+    expect(body.get('description')).toBe('Smooth, symmetric outline.');
+    expect(body.getAll('images').length).toBe(1);
+    req.flush({ param: { id: 'p1', name: 'Oval nuclear form', description: 'Smooth, symmetric outline.', ext: 'png', createdAt: '2026-06-26T00:00:00.000Z' } });
+    await add;
+
+    const del = api.removeCytomorphologyParam(base, 'p1');
+    req = httpMock.expectOne(`${base}/cytomorphology-params/p1`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush({ ok: true });
+    await del;
+
+    const img = api.cytomorphologyParamImage(base, 'p1');
+    req = httpMock.expectOne(`${base}/cytomorphology-params/p1/image`);
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['x']));
+    await img;
+  });
+
+  it('cytomorphology-params: PATCH sends only the provided fields', async () => {
+    const nameOnly = api.updateCytomorphologyParam(base, 'p1', { name: 'Round nuclear form' });
+    let req = httpMock.expectOne(`${base}/cytomorphology-params/p1`);
+    expect(req.request.method).toBe('PATCH');
+    let body = req.request.body as FormData;
+    expect(body.get('name')).toBe('Round nuclear form');
+    expect(body.has('description')).toBe(false);
+    expect(body.has('images')).toBe(false);
+    req.flush({ param: { id: 'p1', name: 'Round nuclear form', description: '', ext: 'png', createdAt: '2026-06-26T00:00:00.000Z' } });
+    await nameOnly;
+
+    const withImage = api.updateCytomorphologyParam(base, 'p1', { description: 'New description.', image: file });
+    req = httpMock.expectOne(`${base}/cytomorphology-params/p1`);
+    body = req.request.body as FormData;
+    expect(body.has('name')).toBe(false);
+    expect(body.get('description')).toBe('New description.');
+    expect(body.getAll('images').length).toBe(1);
+    req.flush({ param: { id: 'p1', name: 'Round nuclear form', description: 'New description.', ext: 'png', createdAt: '2026-06-26T00:00:00.000Z' } });
+    await withImage;
   });
 });

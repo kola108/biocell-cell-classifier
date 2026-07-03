@@ -22,12 +22,15 @@ export class TestCardComponent {
   readonly showVerdict = input(false);
   readonly canAnalyze = input(true);
   readonly canDiagnose = input(true);
+  /** §4E: standalone AI narrative — admin-only for now. */
+  readonly canAiAnalyze = input(false);
   /** Show a "request diagnosis access" affordance when diagnosis is locked (users). */
   readonly canRequestAccess = input(false);
 
   readonly analyze = output<void>();
   readonly diagnose = output<void>();
   readonly analyzeNuclear = output<void>();
+  readonly aiAnalyze = output<void>();
   readonly report = output<void>();
   readonly edit = output<void>();
   readonly remove = output<void>();
@@ -89,6 +92,11 @@ export class TestCardComponent {
   protected onAnalyzeNuclear(event: Event): void {
     event.stopPropagation();
     this.analyzeNuclear.emit();
+  }
+
+  protected onAiAnalyze(event: Event): void {
+    event.stopPropagation();
+    if (this.diagnosable()) this.aiAnalyze.emit();
   }
 
   protected onReport(event: Event): void {

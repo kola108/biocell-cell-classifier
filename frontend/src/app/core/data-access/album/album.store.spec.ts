@@ -477,6 +477,36 @@ describe('AlbumStore', () => {
     expect(store.error()).toBeTruthy();
   });
 
+  it('aiAnalyze (§4E) saves the result on aiAnalysis() and replaces the test', async () => {
+    const aiObservations = {
+      cytology: { summary: 'note', available: true, images: [] },
+      nuclear: { summary: 'note', available: true },
+      ph: { summary: 'note', available: true },
+      questionnaire: { summary: 'note', available: true },
+      synthesis: 'overall',
+      caveat: 'not a diagnosis',
+      generatedAt: '2026-06-26T00:00:00.000Z',
+    };
+    const updated = makeTest({ id: 't1', aiObservations });
+    const store = setup({
+      listTests: () => Promise.resolve({ tests: [makeTest({ id: 't1' })] }),
+      aiAnalyze: () => Promise.resolve({ test: updated }),
+    });
+    await store.load();
+    await store.aiAnalyze(makeTest({ id: 't1' }));
+    expect(store.aiAnalysis()?.observations.synthesis).toBe('overall');
+    expect(store.tests().find((t) => t.id === 't1')?.aiObservations?.synthesis).toBe('overall');
+    expect(store.isAiAnalyzing()).toBe(false);
+  });
+
+  it('aiAnalyze records an error on failure and leaves aiAnalysis() null', async () => {
+    const store = setup({ aiAnalyze: () => Promise.reject({ status: 503 }) });
+    await store.aiAnalyze(makeTest({ id: 't1' }));
+    expect(store.aiAnalysis()).toBeNull();
+    expect(store.error()).toBeTruthy();
+    expect(store.isAiAnalyzing()).toBe(false);
+  });
+
   it('correct is a no-op when there is no analysis open', async () => {
     const correctPrediction = vi.fn();
     const store = setup({ correctPrediction });

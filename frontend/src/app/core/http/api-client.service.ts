@@ -9,6 +9,8 @@ import type {
   Condition,
   ConversationsResponse,
   CorrectionResponse,
+  CytomorphologyParam,
+  CytomorphologyParamsResponse,
   DiagnoseResponse,
   DiagnosesResponse,
   HealthResponse,
@@ -163,6 +165,11 @@ export class ApiClient {
     return firstValueFrom(this.http.post<AlbumTestResponse>(`${base}/album/${testId}/report/generate`, {}));
   }
 
+  /** §4E: standalone Claude narrative from the probe's live diagnosis/nuclear/questionnaire data (admin-only for now). */
+  aiAnalyze(base: string, testId: string): Promise<AlbumTestResponse> {
+    return firstValueFrom(this.http.post<AlbumTestResponse>(`${base}/album/${testId}/ai-analyze`, {}));
+  }
+
   // --- Physiology dependencies (admin-only global config) ---
   getPhysiology(base: string): Promise<{ edges: PhysiologyEdge[] }> {
     return firstValueFrom(this.http.get<{ edges: PhysiologyEdge[] }>(`${base}/physiology`));
@@ -170,6 +177,43 @@ export class ApiClient {
 
   savePhysiology(base: string, edges: PhysiologyEdge[]): Promise<{ edges: PhysiologyEdge[] }> {
     return firstValueFrom(this.http.put<{ edges: PhysiologyEdge[] }>(`${base}/physiology`, { edges }));
+  }
+
+  // --- Cytomorphology reference parameters (admin-only §4E etalons) ---
+  listCytomorphologyParams(base: string): Promise<CytomorphologyParamsResponse> {
+    return firstValueFrom(this.http.get<CytomorphologyParamsResponse>(`${base}/cytomorphology-params`));
+  }
+
+  addCytomorphologyParam(base: string, name: string, description: string, image: File): Promise<{ param: CytomorphologyParam }> {
+    const body = new FormData();
+    body.append('name', name);
+    body.append('description', description);
+    body.append('images', image);
+    return firstValueFrom(this.http.post<{ param: CytomorphologyParam }>(`${base}/cytomorphology-params`, body));
+  }
+
+  /** Edit any subset of a saved parameter — omitted fields keep their current value. */
+  updateCytomorphologyParam(base: string, id: string, patch: { name?: string; description?: string; image?: File }): Promise<{ param: CytomorphologyParam }> {
+    const body = new FormData();
+    if (patch.name !== undefined) {
+      body.append('name', patch.name);
+    }
+    if (patch.description !== undefined) {
+      body.append('description', patch.description);
+    }
+    if (patch.image) {
+      body.append('images', patch.image);
+    }
+    return firstValueFrom(this.http.patch<{ param: CytomorphologyParam }>(`${base}/cytomorphology-params/${id}`, body));
+  }
+
+  removeCytomorphologyParam(base: string, id: string): Promise<{ ok: boolean }> {
+    return firstValueFrom(this.http.delete<{ ok: boolean }>(`${base}/cytomorphology-params/${id}`));
+  }
+
+  /** A parameter's reference image, as a blob (token attached by the interceptor). */
+  cytomorphologyParamImage(base: string, id: string): Promise<Blob> {
+    return firstValueFrom(this.http.get(`${base}/cytomorphology-params/${id}/image`, { responseType: 'blob' }));
   }
 
   /** Admin: save the probe's specialist notes (display-only). */

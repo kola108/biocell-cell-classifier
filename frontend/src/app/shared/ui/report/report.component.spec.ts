@@ -111,4 +111,13 @@ describe('ReportComponent', () => {
     expect(regenerated).toBe(true);
     expect(closed).toBe(true);
   });
+
+  it('surfaces a store error inside the modal (it has its own backdrop, hiding the album-level banner)', () => {
+    const fixture = TestBed.createComponent(ReportComponent);
+    fixture.componentRef.setInput('report', REPORT);
+    fixture.componentRef.setInput('error', 'AI observations are not configured on this server.');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.msg')?.textContent).toContain('not configured');
+  });
 });

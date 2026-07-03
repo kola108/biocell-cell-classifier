@@ -6,6 +6,7 @@ import { LearningContainer } from '../learning/learning.container';
 import { CommunicationContainer } from '../communication/communication.container';
 import { CreditsContainer } from '../credits/credits.container';
 import { PhysiologyContainer } from '../physiology/physiology.container';
+import { CytomorphologyContainer } from '../cytomorphology/cytomorphology.container';
 import { SpinnerComponent } from '../../shared/ui/spinner/spinner.component';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { AlbumStore } from '../../core/data-access/album/album.store';
@@ -20,7 +21,18 @@ import type { Tab } from '../../shared/constants/app.constants';
  */
 @Component({
   selector: 'app-main-container',
-  imports: [AlbumContainer, AlbumGroupsComponent, StatisticsComponent, LearningContainer, CommunicationContainer, CreditsContainer, PhysiologyContainer, SpinnerComponent, TranslatePipe],
+  imports: [
+    AlbumContainer,
+    AlbumGroupsComponent,
+    StatisticsComponent,
+    LearningContainer,
+    CommunicationContainer,
+    CreditsContainer,
+    PhysiologyContainer,
+    CytomorphologyContainer,
+    SpinnerComponent,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './main.container.html',
 })

@@ -24,10 +24,12 @@
             [showVerdict]="auth.isAdmin()"
             [canAnalyze]="true"
             [canDiagnose]="auth.isAdmin()"
+            [canAiAnalyze]="auth.isAdmin()"
             [canRequestAccess]="canRequestAccess()"
             (analyze)="askAnalyze(test)"
             (diagnose)="askDiagnose(test)"
             (analyzeNuclear)="askAnalyzeNuclear(test)"
+            (aiAnalyze)="askAiAnalyze(test)"
             (report)="onReportAction(test)"
             (requestAccess)="askRequestAccess(test)"
             (edit)="openEdit(test)"
@@ -52,6 +54,7 @@
             [report]="rep"
             [canEdit]="auth.isAdmin()"
             [busy]="album.isSaving()"
+            [error]="album.error()"
             (save)="onSaveReport($event)"
             (download)="onDownloadReport($event)"
             (regenerate)="onRegenerate()"
@@ -186,6 +189,28 @@
         <div class="modal-backdrop"></div>
         <div class="modal__panel">
           <div class="loading-row"><app-spinner [large]="true" /><span>Diagnosing…</span></div>
+        </div>
+      </div>
+    }
+
+    @if (album.aiAnalysis(); as a) {
+      <div class="modal">
+        <div class="modal-backdrop"></div>
+        <div class="modal__panel modal__panel--lg">
+          <div class="tf-header">
+            <h2>{{ 'ai.title' | t }} — {{ a.test.title }}</h2>
+            <button type="button" class="tf-close" (click)="album.clearAiAnalysis()" [attr.aria-label]="'common.close' | t" [title]="'common.close' | t">×</button>
+          </div>
+          <app-ai-observations [observations]="a.observations" [busy]="album.isAiAnalyzing()" (generate)="askAiAnalyze(a.test)" />
+        </div>
+      </div>
+    }
+
+    @if (album.isAiAnalyzing() && !album.aiAnalysis()) {
+      <div class="modal">
+        <div class="modal-backdrop"></div>
+        <div class="modal__panel">
+          <div class="loading-row"><app-spinner [large]="true" /><span>{{ 'ai.analyzing' | t }}</span></div>
         </div>
       </div>
     }

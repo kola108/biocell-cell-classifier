@@ -9,6 +9,8 @@ import { FileAlbumService } from './album-service.js';
 import { FileCommunicationService } from './communication-service.js';
 import { FileCreditLedgerService } from './credit-ledger-service.js';
 import { FilePhysiologyService } from './physiology.js';
+import { FileCytomorphologyService } from './cytomorphology-service.js';
+import { ClaudeObservationService, NullAiObservationService } from './ai-observation-service.js';
 import { createApp } from './app.js';
 import { logger } from './logger.js';
 
@@ -37,8 +39,19 @@ async function main(): Promise<void> {
   const communication = new FileCommunicationService(config.messagesDir);
   const physiology = new FilePhysiologyService(config.physiologyFile);
   await physiology.init();
+  const cytomorphology = new FileCytomorphologyService(config.cytomorphologyDir);
+  await cytomorphology.init();
 
-  const app = createApp(ml, auth, album, users, communication, ledger, physiology, {
+  const ai = config.anthropicApiKey
+    ? new ClaudeObservationService({
+        apiKey: config.anthropicApiKey,
+        agentModel: config.anthropicAgentModel,
+        synthesisModel: config.anthropicSynthesisModel,
+      })
+    : new NullAiObservationService();
+  logger.info('AI observations', { available: ai.available });
+
+  const app = createApp(ml, auth, album, users, communication, ledger, physiology, ai, cytomorphology, {
     maxUploadBytes: config.maxUploadBytes,
     maxImagesPerRequest: config.maxImagesPerRequest,
     allowedOrigins: config.allowedOrigins,

@@ -65,6 +65,13 @@ export interface QChoiceItem {
   gate: QGate;
 }
 
+/** A numeric item's input bounds (defaults below preserve the old 0–50 integer behavior). */
+export interface QNumberItem extends QChoiceItem {
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
 /** normal / light problems / hard problems items. */
 export const Q_TRIAGE_ITEMS: readonly QChoiceItem[] = [
   { key: 'diuresis', gate: 'all' },
@@ -87,9 +94,11 @@ export const Q_YESNO_ITEMS: readonly QChoiceItem[] = [
 ];
 
 /** Numeric items. */
-export const Q_NUMBER_ITEMS: readonly QChoiceItem[] = [
-  { key: 'pregnancies', gate: 'female' },
-  { key: 'childbirth', gate: 'female' },
+export const Q_NUMBER_ITEMS: readonly QNumberItem[] = [
+  { key: 'pregnancies', gate: 'female', min: 0, max: 50, step: 1 },
+  { key: 'childbirth', gate: 'female', min: 0, max: 50, step: 1 },
+  // Saliva pH, read into the §4E AI Observations "ph" agent (see ai.pH.observed).
+  { key: 'salivaPh', gate: 'all', min: 0, max: 14, step: 0.1 },
 ];
 
 export const QUESTIONNAIRE_MIN_YEAR = 1920;

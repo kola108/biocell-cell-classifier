@@ -1,5 +1,5 @@
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
-import type { ProbeReport } from '../../core/http/api.types';
+import type { AiObservations, ProbeReport } from '../../core/http/api.types';
 
 /** Minimal surface of the pdfmake browser build we use (its own typings aren't ESM-friendly). */
 interface PdfMakeStatic {
@@ -9,8 +9,17 @@ interface PdfMakeStatic {
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
-/** Build + download the probe report as a PDF, lazy-loading pdfmake so it stays out of the initial bundle. */
-export async function downloadReportPdf(report: ProbeReport, t: Translate, conditionLabel: (condition: string) => string): Promise<void> {
+/**
+ * Build + download the probe report as a PDF, lazy-loading pdfmake so it stays
+ * out of the initial bundle. `aiObservations` (§4E) lives on `AlbumTest`, not
+ * `ProbeReport`, so the caller passes it separately (null if never generated).
+ */
+export async function downloadReportPdf(
+  report: ProbeReport,
+  t: Translate,
+  conditionLabel: (condition: string) => string,
+  aiObservations: AiObservations | null = null,
+): Promise<void> {
   const [pdfMakeMod, vfsMod] = await Promise.all([import('pdfmake/build/pdfmake'), import('pdfmake/build/vfs_fonts')]);
   // Both pdfmake build files are CJS (`module.exports = …`); the bundler exposes each as `default`.
   // pdfmake/build/pdfmake → the pdfMake object; pdfmake/build/vfs_fonts → the font vfs map itself.
@@ -43,6 +52,27 @@ export async function downloadReportPdf(report: ProbeReport, t: Translate, condi
   }
 
   content.push({ text: t('report.section.notes'), style: 'h2' }, { text: report.notes || dash, italics: !report.notes });
+
+  if (aiObservations) {
+    const ai = aiObservations;
+    content.push({ text: t('ai.title'), style: 'h2' });
+    content.push({ text: `${t('ai.section.cytology')}: ${ai.cytology.available ? ai.cytology.summary : t('ai.unavailable')}` });
+    for (const image of ai.cytology.images) {
+      content.push({
+        text: `${image.magnification}: ${image.findings.map((f) => `${f.name} ${f.percent}%`).join(', ')}`,
+        margin: [12, 0, 0, 0],
+      });
+    }
+    const sections: [string, { summary: string; available: boolean }][] = [
+      ['ai.section.nuclear', ai.nuclear],
+      ['ai.section.ph', ai.ph],
+      ['ai.section.questionnaire', ai.questionnaire],
+    ];
+    for (const [labelKey, section] of sections) {
+      content.push({ text: `${t(labelKey)}: ${section.available ? section.summary : t('ai.unavailable')}` });
+    }
+    content.push({ text: `${t('ai.section.synthesis')}: ${ai.synthesis || t('ai.unavailable')}` }, { text: ai.caveat, italics: true, fontSize: 9 });
+  }
 
   const docDefinition: TDocumentDefinitions = {
     content,

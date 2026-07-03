@@ -53,6 +53,10 @@ function fakeAlbum(): any {
     generateReport: vi.fn(() =>
       Promise.resolve({ ...TEST, report: { patientName: 'A', sex: null, age: 40, diseases: [], nucleiActivePercent: null, biologicalAge: null, notes: '' } }),
     ),
+    aiAnalysis: signal<unknown>(null),
+    isAiAnalyzing: signal(false),
+    aiAnalyze: vi.fn(() => Promise.resolve()),
+    clearAiAnalysis: vi.fn(),
     clearNuclearResult: vi.fn(),
     load: vi.fn(),
     create: vi.fn(() => Promise.resolve(true)),
@@ -394,6 +398,21 @@ describe('AlbumContainer', () => {
     const inst = setup(true, album).fixture.componentInstance as any;
     await inst['runGenerate']('t1');
     expect(inst.reportModel()).toBeNull();
+  });
+
+  it('AI analyze (§4E): confirm dialog carries no cost notice (admin-only feature is free)', () => {
+    const inst = setup(false).fixture.componentInstance as any; // non-admin viewer; action itself is still free
+    inst.askAiAnalyze(TEST);
+    expect(inst.pending().message).not.toContain('credits');
+    expect(inst.pending().confirmLabel).toBe('AI analyze');
+  });
+
+  it('AI analyze (§4E): confirming calls album.aiAnalyze with the probe — no report needed first', () => {
+    const album = fakeAlbum();
+    const inst = setup(true, album).fixture.componentInstance as any;
+    inst.askAiAnalyze(TEST);
+    inst.runConfirm();
+    expect(album.aiAnalyze).toHaveBeenCalledWith(TEST);
   });
 
   it('report: an existing saved report opens directly (no confirm)', () => {

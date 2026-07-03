@@ -4,6 +4,10 @@
         <button type="button" class="tf-close" (click)="closed.emit()" [attr.aria-label]="'common.close' | t" [title]="'common.close' | t">×</button>
       </div>
 
+      @if (error()) {
+        <p class="msg">{{ error() }}</p>
+      }
+
       <!-- Section 1 — general info -->
       <section class="report__section">
         <h3>{{ 'report.section.general' | t }}</h3>

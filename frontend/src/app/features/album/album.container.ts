@@ -5,6 +5,7 @@ import { ScoreBarsComponent } from '../../shared/ui/score-bars/score-bars.compon
 import { ScoreEqualizerComponent } from '../../shared/ui/score-equalizer/score-equalizer.component';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { ReportComponent } from '../../shared/ui/report/report.component';
+import { AiObservationsComponent } from '../../shared/ui/ai-observations/ai-observations.component';
 import { deriveReport } from '../../shared/util/derive-report';
 import { downloadReportPdf } from '../../shared/util/report-pdf';
 import { SpinnerComponent } from '../../shared/ui/spinner/spinner.component';
@@ -27,6 +28,7 @@ import { DIAGNOSE_COST, NUCLEAR_COST } from '../../shared/constants/app.constant
     ScoreEqualizerComponent,
     ConfirmDialogComponent,
     ReportComponent,
+    AiObservationsComponent,
     SpinnerComponent,
     ToastComponent,
     TranslatePipe,
@@ -317,6 +319,20 @@ export class AlbumContainer implements OnInit {
     }
   }
 
+  /**
+   * §4E: standalone AI narrative — reads the probe's LIVE diagnosis/nuclear/
+   * questionnaire data (independent of any saved report). Admin-only for now,
+   * so it's free; confirm dialog carries no cost notice.
+   */
+  protected askAiAnalyze(test: AlbumTest): void {
+    this.pending.set({
+      message: this.i18n.translate('confirm.aiAnalyze', { title: test.title }),
+      confirmLabel: this.i18n.translate('ai.analyze'),
+      danger: false,
+      run: () => void this.album.aiAnalyze(test),
+    });
+  }
+
   protected closeReport(): void {
     this.reporting.set(null);
     this.reportModel.set(null);
@@ -342,6 +358,7 @@ export class AlbumContainer implements OnInit {
       report,
       (key, params) => this.i18n.translate(key, params),
       (condition) => this.i18n.translate('condition.' + condition),
+      this.reporting()?.aiObservations ?? null,
     );
   }
 

@@ -1,0 +1,73 @@
+    <div class="cyto">
+      <h2>{{ 'cyto.title' | t }}</h2>
+      <p class="hint">{{ 'cyto.intro' | t }}</p>
+
+      <div class="cyto__form">
+        <input
+          type="text"
+          [value]="name()"
+          (input)="onNameChange($event)"
+          [placeholder]="'cyto.name' | t"
+          [attr.aria-label]="'cyto.name' | t"
+          maxlength="100"
+        />
+        <input #fileInput type="file" accept="image/png,image/jpeg,image/webp" (change)="onFileChange($event)" [attr.aria-label]="'cyto.image' | t" hidden />
+        <button type="button" class="cyto__file-btn logout" (click)="fileInput.click()">{{ 'cyto.chooseFile' | t }}</button>
+        @if (previewUrl(); as preview) {
+          <img [src]="preview" [alt]="'cyto.preview' | t" class="cyto__preview" />
+        } @else if (editingCurrentUrl(); as current) {
+          <img [src]="current" [alt]="'cyto.currentImage' | t" class="cyto__preview" />
+        } @else {
+          <span class="cyto__filename">{{ 'cyto.noFile' | t }}</span>
+        }
+        <button type="button" (click)="submit(fileInput)" [disabled]="!canSubmit()">
+          {{ (store.isSaving() ? 'action.saving' : editingId() ? 'action.save' : 'cyto.add') | t }}
+        </button>
+        @if (editingId()) {
+          <button type="button" class="logout" (click)="cancelEdit(fileInput)">{{ 'action.cancel' | t }}</button>
+        }
+      </div>
+      <textarea
+        class="cyto__description"
+        [value]="description()"
+        (input)="onDescriptionChange($event)"
+        [placeholder]="'cyto.description' | t"
+        [attr.aria-label]="'cyto.description' | t"
+        maxlength="1000"
+        rows="2"
+      ></textarea>
+
+      @if (store.isLoading()) {
+        <p class="hint">{{ 'common.loading' | t }}</p>
+      } @else {
+        <div class="cyto__grid">
+          @for (p of store.params(); track p.id) {
+            <div class="cyto__card">
+              @if (p.url) {
+                <img [src]="p.url" [alt]="p.name" />
+              } @else {
+                <div class="cyto__noimg"></div>
+              }
+              <span class="cyto__name">{{ p.name }}</span>
+              @if (p.description) {
+                <p class="cyto__desc">{{ p.description }}</p>
+              }
+              <div class="cyto__card-actions">
+                <button type="button" class="cyto__edit-btn" (click)="startEdit(p)" [attr.aria-label]="'action.edit' | t">✎</button>
+                <button type="button" class="preview-remove" (click)="askDelete(p)" [attr.aria-label]="'cyto.delete' | t">×</button>
+              </div>
+            </div>
+          } @empty {
+            <p class="hint">{{ 'cyto.empty' | t }}</p>
+          }
+        </div>
+      }
+
+      @if (store.error(); as e) {
+        <p class="msg msg--error">{{ e }}</p>
+      }
+    </div>
+
+    @if (pendingDelete(); as p) {
+      <app-confirm-dialog [message]="deleteMessage()" [confirmLabel]="'confirm.removeBtn' | t" [danger]="true" (confirmed)="confirmDelete()" (cancelled)="pendingDelete.set(null)" />
+    }

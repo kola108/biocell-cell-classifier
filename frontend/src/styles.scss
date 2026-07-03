@@ -1960,6 +1960,125 @@ button .spinner {
   margin-top: 0.8rem;
 }
 
+/* Admin cytomorphology reference ("etalon") parameters editor */
+.cyto__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0.5rem;
+
+  input[type='text'] {
+    flex: 1 1 14rem;
+  }
+}
+
+.cyto__description {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.9rem;
+  background: var(--surface);
+  color: var(--text);
+  resize: vertical;
+  margin: 0 0 1rem;
+}
+
+.cyto__description:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.cyto__file-btn {
+  white-space: nowrap;
+}
+
+.cyto__filename {
+  font-size: 0.82rem;
+  color: var(--muted);
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cyto__preview {
+  width: 2.6rem;
+  height: 2.6rem;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.cyto__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.8rem;
+}
+
+.cyto__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+
+  img,
+  .cyto__noimg {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 0.35rem;
+    background: var(--surface-2);
+  }
+
+  .cyto__name {
+    font-size: 0.85rem;
+    word-break: break-word;
+  }
+
+  .cyto__desc {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--muted);
+    word-break: break-word;
+  }
+
+  .cyto__card-actions {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.3rem;
+    display: flex;
+    gap: 0.25rem;
+
+    // Both buttons get the same solid-circle treatment as .preview-remove
+    // elsewhere in the app, so they stay visible over busy image thumbnails.
+    // .preview-remove is normally self-positioned (absolute); here the flex
+    // row does the positioning instead, or it would overlap the edit button.
+    button {
+      position: static;
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background: #0009;
+      color: #fff;
+      font-size: 0.8rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+}
+
 .msg--error {
   color: var(--danger);
 }

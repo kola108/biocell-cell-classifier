@@ -12,13 +12,22 @@ import { labelFor, contextPrefix, GOOD_LABEL, BAD_LABEL, SYSTEMS, DEFAULT_SYSTEM
 import { logger } from './logger.js';
 import type { MlService } from './ml.js';
 import type { AuthService, AuthUser } from './auth-service.js';
-import type { AlbumService, AlbumTest, ProbeReport, Questionnaire } from './album-service.js';
+import type { AlbumImage, AlbumService, AlbumTest, ProbeReport, Questionnaire } from './album-service.js';
 import { biologicalAgeFromActivity } from './biological-age.js';
 import { PhysiologyEdgesSchema, type PhysiologyEdge, type PhysiologyService } from './physiology.js';
+import type { CytomorphologyParamPatch, CytomorphologyService } from './cytomorphology-service.js';
 import { combineScores, questionnaireBoosts } from './diagnosis-scoring.js';
 import type { UserService } from './user-service.js';
 import type { CommunicationService } from './communication-service.js';
 import type { CreditLedgerService } from './credit-ledger-service.js';
+import type {
+  AiObservationService,
+  CytologyInput,
+  CytologyParamImage,
+  CytologyProbeImage,
+  ObservationInput,
+  ObservationMediaType,
+} from './ai-observation.js';
 
 export interface AppOptions {
   maxUploadBytes: number;
@@ -100,6 +109,8 @@ const ReportSchema = z.object({
   biologicalAge: z.number().min(0).max(150).nullable().default(null),
   notes: z.string().max(4000).default(''),
 });
+const CytomorphologyNameSchema = z.string().trim().min(1, 'name is required').max(100);
+const CytomorphologyDescriptionSchema = z.string().trim().max(1000);
 const MessageBodySchema = z.string().trim().max(2000);
 const ResolveSchema = z.object({ approve: z.boolean() });
 const RequestPermissionSchema = z.object({ testId: z.string().uuid() });
@@ -143,6 +154,8 @@ export function createApp(
   comm: CommunicationService,
   ledger: CreditLedgerService,
   physiology: PhysiologyService,
+  ai: AiObservationService,
+  cytomorphology: CytomorphologyService,
   opts: AppOptions,
 ): Express {
   const app = express();
@@ -228,6 +241,7 @@ export function createApp(
       diagnosisClasses: ml.getDiagnosisClasses(),
       nuclearLoaded: ml.nuclearLoaded,
       nuclearClasses: ml.getNuclearClasses(),
+      aiObservationsAvailable: ai.available,
     });
   });
 
@@ -302,6 +316,81 @@ export function createApp(
       return null;
     }
     return test;
+  };
+
+  // Shared by /report/generate and /ai-analyze: both need "is this probe's
+  // diagnosis data trustworthy" (same gate as /diagnose) before computing anything.
+  type ReportGate = { ok: true; targets: AlbumImage[] } | { ok: false; error: string; message: string };
+  const checkReportGate = (test: AlbumTest): ReportGate => {
+    if (!ml.diagnosisLoaded) {
+      return { ok: false, error: 'no_model', message: 'No diagnosis model yet — an admin must teach conditions first.' };
+    }
+    const good = test.images.filter((i) => i.acceptable === true);
+    const verified = good.length > 0 && good.length === test.images.length;
+    if (!verified && !test.diagnosisAllowed) {
+      return { ok: false, error: 'not_verified', message: 'Verify the probe first — every image must be marked good, or request admin permission.' };
+    }
+    const targets = verified ? good : test.images;
+    if (targets.length === 0) {
+      return { ok: false, error: 'no_images', message: 'This probe has no images to report.' };
+    }
+    return { ok: true, targets };
+  };
+
+  // Shared by /report/generate and /ai-analyze: the diagnosis-score + nuclear-
+  // electroactivity computation, decoupled from credit charging / persistence so
+  // each route can apply its own cost + storage semantics around it.
+  const computeDiagnosisAndNuclear = async (
+    test: AlbumTest,
+    targets: AlbumImage[],
+  ): Promise<{ diseases: { condition: string; percent: number }[]; nucleiActivePercent: number | null; biologicalAge: number | null }> => {
+    // Diagnose: a probe's hand-set diagnoses win; otherwise compute from the model.
+    const scores: Record<string, number> = {};
+    if (Object.keys(test.diagnoses).length > 0) {
+      Object.assign(scores, test.diagnoses);
+    } else {
+      for (const img of targets) {
+        const stored = await album.getImage(test.id, img.id);
+        if (!stored) continue;
+        const prediction = await ml.diagnose(stored.data);
+        for (const [label, score] of Object.entries(prediction.scores)) {
+          scores[label] = Math.max(scores[label] ?? 0, score);
+        }
+      }
+    }
+    // Combine the three signals (priority image > physiology > questionnaire).
+    const finalScores = combineScores(scores, physiology.getEdges(), questionnaireBoosts(test.questionnaire));
+    const diseases = Object.entries(finalScores)
+      .map(([condition, fit]) => ({ condition, percent: Math.round(fit * 100) }))
+      .filter((d) => d.percent > 0 && d.condition !== 'Healthy')
+      .sort((a, b) => b.percent - a.percent);
+
+    // Electro-activity: mean Active fraction across the probe's analyzed pairs.
+    let nucleiActivePercent: number | null = null;
+    if (ml.nuclearLoaded && test.nuclearPairs.length > 0) {
+      const active = NUCLEAR_CLASSES[0];
+      const passive = NUCLEAR_CLASSES[1];
+      let sum = 0;
+      let n = 0;
+      for (const pair of test.nuclearPairs) {
+        let a = 0;
+        let p = 0;
+        for (const img of [pair.left, pair.right]) {
+          const stored = await album.getNuclearImage(test.id, img.id);
+          if (!stored) continue;
+          const prediction = await ml.analyzeNuclear(stored.data);
+          a += prediction.scores[active] ?? 0;
+          p += prediction.scores[passive] ?? 0;
+        }
+        const total = a + p || 1;
+        await album.setNuclearResult(test.id, pair.id, { [active]: a / total, [passive]: p / total });
+        sum += a / total;
+        n += 1;
+      }
+      if (n > 0) nucleiActivePercent = Math.round((sum / n) * 100);
+    }
+    const biologicalAge = nucleiActivePercent === null ? null : biologicalAgeFromActivity(nucleiActivePercent / 100);
+    return { diseases, nucleiActivePercent, biologicalAge };
   };
 
   // Create a test (title + description + one or more images).
@@ -712,20 +801,9 @@ export function createApp(
     wrap(async (req, res) => {
       const test = await getAccessibleTest(req, res);
       if (!test) return;
-      if (!ml.diagnosisLoaded) {
-        res.status(409).json({ error: 'no_model', message: 'No diagnosis model yet — an admin must teach conditions first.' });
-        return;
-      }
-      // Same verification gate as /diagnose.
-      const good = test.images.filter((i) => i.acceptable === true);
-      const verified = good.length > 0 && good.length === test.images.length;
-      if (!verified && !test.diagnosisAllowed) {
-        res.status(409).json({ error: 'not_verified', message: 'Verify the probe first — every image must be marked good, or request admin permission.' });
-        return;
-      }
-      const targets = verified ? good : test.images;
-      if (targets.length === 0) {
-        res.status(409).json({ error: 'no_images', message: 'This probe has no images to report.' });
+      const gate = checkReportGate(test);
+      if (!gate.ok) {
+        res.status(409).json({ error: gate.error, message: gate.message });
         return;
       }
       const me = currentUser(res);
@@ -735,52 +813,7 @@ export function createApp(
         return;
       }
 
-      // Diagnose: a probe's hand-set diagnoses win; otherwise compute from the model.
-      const scores: Record<string, number> = {};
-      if (Object.keys(test.diagnoses).length > 0) {
-        Object.assign(scores, test.diagnoses);
-      } else {
-        for (const img of targets) {
-          const stored = await album.getImage(test.id, img.id);
-          if (!stored) continue;
-          const prediction = await ml.diagnose(stored.data);
-          for (const [label, score] of Object.entries(prediction.scores)) {
-            scores[label] = Math.max(scores[label] ?? 0, score);
-          }
-        }
-      }
-      // Combine the three signals (priority image > physiology > questionnaire).
-      const finalScores = combineScores(scores, physiology.getEdges(), questionnaireBoosts(test.questionnaire));
-      const diseases = Object.entries(finalScores)
-        .map(([condition, fit]) => ({ condition, percent: Math.round(fit * 100) }))
-        .filter((d) => d.percent > 0 && d.condition !== 'Healthy')
-        .sort((a, b) => b.percent - a.percent);
-
-      // Electro-activity: mean Active fraction across the probe's analyzed pairs.
-      let nucleiActivePercent: number | null = null;
-      if (ml.nuclearLoaded && test.nuclearPairs.length > 0) {
-        const active = NUCLEAR_CLASSES[0];
-        const passive = NUCLEAR_CLASSES[1];
-        let sum = 0;
-        let n = 0;
-        for (const pair of test.nuclearPairs) {
-          let a = 0;
-          let p = 0;
-          for (const img of [pair.left, pair.right]) {
-            const stored = await album.getNuclearImage(test.id, img.id);
-            if (!stored) continue;
-            const prediction = await ml.analyzeNuclear(stored.data);
-            a += prediction.scores[active] ?? 0;
-            p += prediction.scores[passive] ?? 0;
-          }
-          const total = a + p || 1;
-          await album.setNuclearResult(test.id, pair.id, { [active]: a / total, [passive]: p / total });
-          sum += a / total;
-          n += 1;
-        }
-        if (n > 0) nucleiActivePercent = Math.round((sum / n) * 100);
-      }
-      const biologicalAge = nucleiActivePercent === null ? null : biologicalAgeFromActivity(nucleiActivePercent / 100);
+      const { diseases, nucleiActivePercent, biologicalAge } = await computeDiagnosisAndNuclear(test, gate.targets);
 
       if (account) {
         const balanceAfter = account.credits - DIAGNOSE_COST;
@@ -799,6 +832,86 @@ export function createApp(
         updatedAt: new Date().toISOString(),
       };
       res.json({ test: await album.setReport(test.id, report) });
+    }),
+  );
+
+  // AI Analyze (§4E) — standalone Claude narrative, independent of the saved
+  // report: the cytology section is a VISION comparison of the probe's images
+  // against admin-defined cytomorphology etalons (/v1/cytomorphology-params);
+  // nuclear/pH/questionnaire stay text-only, reading the probe's LIVE nuclear
+  // numbers, the questionnaire's reported pH (single.salivaPh), and the
+  // structured questionnaire (never `notes`). Admin-only for now, so it's free
+  // (no credit charge) — when opened to non-admins, add a credit check here the
+  // same way /report/generate does. Same verification gate as /diagnose —
+  // unverified images give meaningless scores.
+  app.post(
+    '/v1/album/:testId/ai-analyze',
+    authed,
+    adminOnly,
+    limiter,
+    wrap(async (req, res) => {
+      const test = await getAccessibleTest(req, res);
+      if (!test) return;
+      if (!ai.available) {
+        res.status(503).json({ error: 'service_unavailable', message: 'AI observations are not configured on this server.' });
+        return;
+      }
+      const gate = checkReportGate(test);
+      if (!gate.ok) {
+        res.status(409).json({ error: gate.error, message: gate.message });
+        return;
+      }
+
+      const { nucleiActivePercent, biologicalAge } = await computeDiagnosisAndNuclear(test, gate.targets);
+
+      const cytologyParams: CytologyParamImage[] = [];
+      for (const p of await cytomorphology.list()) {
+        const img = await cytomorphology.getImage(p.id);
+        if (!img) continue;
+        cytologyParams.push({
+          name: p.name,
+          description: p.description,
+          imageBase64: img.data.toString('base64'),
+          mediaType: extToMime(img.ext) as ObservationMediaType,
+        });
+      }
+      const cytologyProbeImages: CytologyProbeImage[] = [];
+      for (const img of gate.targets) {
+        const stored = await album.getImage(test.id, img.id);
+        if (!stored) continue;
+        cytologyProbeImages.push({
+          id: img.id,
+          magnification: img.magnification,
+          imageBase64: stored.data.toString('base64'),
+          mediaType: extToMime(stored.ext) as ObservationMediaType,
+        });
+      }
+      const cytology: CytologyInput | null =
+        cytologyParams.length > 0 && cytologyProbeImages.length > 0 ? { params: cytologyParams, probeImages: cytologyProbeImages } : null;
+
+      const phRaw = test.questionnaire?.single?.['salivaPh'];
+      const phParsed = phRaw !== undefined ? Number(phRaw) : NaN;
+      const input: ObservationInput = {
+        cytology,
+        nucleiActivePercent,
+        biologicalAge,
+        phValue: Number.isFinite(phParsed) ? phParsed : null,
+        questionnaire: test.questionnaire
+          ? {
+              sex: test.questionnaire.sex,
+              age: test.questionnaire.age,
+              operations: test.questionnaire.operations,
+              injuries: test.questionnaire.injuries,
+              pastDiseases: test.questionnaire.pastDiseases,
+              chronicDiseases: test.questionnaire.chronicDiseases,
+              complaints: test.questionnaire.complaints,
+              badHabits: test.questionnaire.badHabits,
+              single: test.questionnaire.single,
+            }
+          : null,
+      };
+      const observations = await ai.generate(input);
+      res.json({ test: await album.setAiObservations(test.id, observations) });
     }),
   );
 
@@ -825,6 +938,120 @@ export function createApp(
         return;
       }
       res.json({ edges: await physiology.setEdges(parsed.data as PhysiologyEdge[]) });
+    }),
+  );
+
+  // Cytomorphology reference ("etalon") parameters — global, admin-only. Each is a
+  // name + one example image; the AI-analyze cytology agent (§4E) compares a
+  // probe's images against every defined parameter via Claude Vision. Grayscaled
+  // at ingestion like every other image route, so the etalon matches what the
+  // probe images actually look like (they're grayscaled too — see upload.ts).
+  // Admin-only end to end, same as physiology: never shown to non-admin users.
+  app.get(
+    '/v1/cytomorphology-params',
+    authed,
+    adminOnly,
+    wrap(async (_req, res) => {
+      res.json({ params: await cytomorphology.list() });
+    }),
+  );
+  app.post(
+    '/v1/cytomorphology-params',
+    authed,
+    adminOnly,
+    limiter,
+    upload,
+    wrap(validateImageContents),
+    wrap(grayscaleImages),
+    wrap(async (req, res) => {
+      const name = CytomorphologyNameSchema.safeParse(req.body?.name);
+      if (!name.success) {
+        res.status(400).json({ error: 'bad_request', message: name.error.issues[0]?.message ?? 'invalid name' });
+        return;
+      }
+      const description = CytomorphologyDescriptionSchema.safeParse(req.body?.description ?? '');
+      if (!description.success) {
+        res.status(400).json({ error: 'bad_request', message: 'description too long (max 1000 chars)' });
+        return;
+      }
+      const files = filesOf(req);
+      if (files.length !== 1) {
+        res.status(400).json({ error: 'bad_request', message: 'Exactly one reference image is required.' });
+        return;
+      }
+      const exts = (res.locals.imageExts as string[]) ?? [];
+      const param = await cytomorphology.add(name.data, description.data, { data: files[0]!.buffer, ext: exts[0] ?? 'img' });
+      res.status(201).json({ param });
+    }),
+  );
+  // Edit a saved parameter: any of name/description/image may be changed; omitted
+  // fields keep their current value (image is optional here — unlike create, where
+  // it's required). Same grayscale-at-ingestion treatment when a new image is sent.
+  app.patch(
+    '/v1/cytomorphology-params/:paramId',
+    authed,
+    adminOnly,
+    limiter,
+    upload,
+    wrap(validateOptionalImageContents),
+    wrap(grayscaleImages),
+    wrap(async (req, res) => {
+      const patch: CytomorphologyParamPatch = {};
+      if (req.body?.name !== undefined) {
+        const name = CytomorphologyNameSchema.safeParse(req.body.name);
+        if (!name.success) {
+          res.status(400).json({ error: 'bad_request', message: name.error.issues[0]?.message ?? 'invalid name' });
+          return;
+        }
+        patch.name = name.data;
+      }
+      if (req.body?.description !== undefined) {
+        const description = CytomorphologyDescriptionSchema.safeParse(req.body.description);
+        if (!description.success) {
+          res.status(400).json({ error: 'bad_request', message: 'description too long (max 1000 chars)' });
+          return;
+        }
+        patch.description = description.data;
+      }
+      const files = filesOf(req);
+      if (files.length > 1) {
+        res.status(400).json({ error: 'bad_request', message: 'At most one reference image is allowed.' });
+        return;
+      }
+      if (files.length === 1) {
+        const exts = (res.locals.imageExts as string[]) ?? [];
+        patch.file = { data: files[0]!.buffer, ext: exts[0] ?? 'img' };
+      }
+      const param = await cytomorphology.update(req.params.paramId ?? '', patch);
+      if (!param) {
+        res.status(404).json({ error: 'not_found', message: 'Parameter not found.' });
+        return;
+      }
+      res.json({ param });
+    }),
+  );
+  app.delete(
+    '/v1/cytomorphology-params/:paramId',
+    authed,
+    adminOnly,
+    limiter,
+    wrap(async (req, res) => {
+      await cytomorphology.remove(req.params.paramId ?? '');
+      res.json({ ok: true });
+    }),
+  );
+  app.get(
+    '/v1/cytomorphology-params/:paramId/image',
+    authed,
+    adminOnly,
+    wrap(async (req, res) => {
+      const img = await cytomorphology.getImage(req.params.paramId ?? '');
+      if (!img) {
+        res.status(404).json({ error: 'not_found', message: 'Parameter image not found.' });
+        return;
+      }
+      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+      res.type(extToMime(img.ext)).send(img.data);
     }),
   );
 

@@ -9,16 +9,87 @@ import type { AlbumService, AlbumTest, CreateTestInput, NewImage, NewNuclearPair
 import type { PublicUser, UserService } from '../src/user-service.js';
 import type { CreditEntry, CreditLedgerService } from '../src/credit-ledger-service.js';
 import type { PhysiologyEdge, PhysiologyService } from '../src/physiology.js';
+import type { CytomorphologyParam, CytomorphologyParamPatch, CytomorphologyService } from '../src/cytomorphology-service.js';
+import type { AiObservationService, AiObservations, ObservationInput } from '../src/ai-observation.js';
 
 class FakePhysiology implements PhysiologyService {
   edges: PhysiologyEdge[] = [];
-  async init(): Promise<void> {}
+  async init(): Promise<void> {
+    /* nothing to load for the fake */
+  }
   getEdges(): PhysiologyEdge[] {
     return this.edges;
   }
   async setEdges(edges: PhysiologyEdge[]): Promise<PhysiologyEdge[]> {
     this.edges = edges;
     return edges;
+  }
+}
+
+/** Canned, always-succeeding AI observations — no real API key needed to run tests. */
+class FakeAi implements AiObservationService {
+  available = true;
+  failSection = false;
+  /** Records the last input the route built, so tests can assert on cytology wiring. */
+  lastInput: ObservationInput | null = null;
+
+  async generate(input: ObservationInput): Promise<AiObservations> {
+    this.lastInput = input;
+    return {
+      cytology: this.failSection
+        ? { summary: '', available: false, images: [] }
+        : { summary: 'cytology note', available: true, images: [{ imageId: 'img1', magnification: '200x', findings: [{ name: 'oval', percent: 80 }] }] },
+      nuclear: { summary: 'nuclear note', available: true },
+      ph: { summary: 'ph note', available: true },
+      questionnaire: { summary: 'questionnaire note', available: true },
+      synthesis: 'overall summary',
+      caveat: 'not a diagnosis',
+      generatedAt: '2026-06-26T00:00:00.000Z',
+    };
+  }
+}
+
+/** In-memory cytomorphology reference parameters — no disk I/O needed to run tests. */
+class FakeCytomorphology implements CytomorphologyService {
+  params: CytomorphologyParam[] = [];
+  private images = new Map<string, Buffer>();
+
+  async init(): Promise<void> {
+    /* nothing to load for the fake */
+  }
+  async list(): Promise<CytomorphologyParam[]> {
+    return this.params;
+  }
+  async add(name: string, description: string, file: { data: Buffer; ext: string }): Promise<CytomorphologyParam> {
+    const param: CytomorphologyParam = { id: randomUUID(), name, description, ext: file.ext, createdAt: '2026-06-26T00:00:00.000Z' };
+    this.params.push(param);
+    this.images.set(param.id, file.data);
+    return param;
+  }
+  async update(id: string, patch: CytomorphologyParamPatch): Promise<CytomorphologyParam | null> {
+    const index = this.params.findIndex((p) => p.id === id);
+    if (index < 0) return null;
+    const existing = this.params[index]!;
+    if (patch.file) {
+      this.images.set(id, patch.file.data);
+    }
+    const updated: CytomorphologyParam = {
+      ...existing,
+      name: patch.name ?? existing.name,
+      description: patch.description ?? existing.description,
+      ext: patch.file?.ext ?? existing.ext,
+    };
+    this.params[index] = updated;
+    return updated;
+  }
+  async remove(id: string): Promise<void> {
+    this.params = this.params.filter((p) => p.id !== id);
+    this.images.delete(id);
+  }
+  async getImage(id: string): Promise<{ ext: string; data: Buffer } | null> {
+    const param = this.params.find((p) => p.id === id);
+    if (!param) return null;
+    return { ext: param.ext, data: this.images.get(id) ?? Buffer.from('img') };
   }
 }
 import type {
@@ -149,6 +220,7 @@ class FakeAlbum implements AlbumService {
       nuclearPairs: [],
       nuclearWeights: {},
       report: null,
+      aiObservations: null,
     };
     this.tests.push(test);
     return test;
@@ -194,6 +266,11 @@ class FakeAlbum implements AlbumService {
   async setReport(testId: string, report: AlbumTest['report']): Promise<AlbumTest | null> {
     const test = await this.get(testId);
     if (test) test.report = report;
+    return test ?? null;
+  }
+  async setAiObservations(testId: string, observations: AlbumTest['aiObservations']): Promise<AlbumTest | null> {
+    const test = await this.get(testId);
+    if (test) test.aiObservations = observations;
     return test ?? null;
   }
   async list(owner?: string): Promise<AlbumTest[]> {
@@ -421,12 +498,12 @@ class FakeLedger implements CreditLedgerService {
 }
 
 const makeApp = (ml: MlService = new FakeMl(), album: AlbumService = new FakeAlbum(), over: Partial<AppOptions> = {}) =>
-  createApp(ml, fakeAuth, album, new FakeUsers(), new FakeCommunication(), new FakeLedger(), new FakePhysiology(), baseOpts(over));
+  createApp(ml, fakeAuth, album, new FakeUsers(), new FakeCommunication(), new FakeLedger(), new FakePhysiology(), new FakeAi(), new FakeCytomorphology(), baseOpts(over));
 
 const usersApp = (): { app: ReturnType<typeof createApp>; users: FakeUsers; ledger: FakeLedger } => {
   const users = new FakeUsers();
   const ledger = new FakeLedger();
-  return { app: createApp(new FakeMl(), fakeAuth, new FakeAlbum(), users, new FakeCommunication(), ledger, new FakePhysiology(), baseOpts()), users, ledger };
+  return { app: createApp(new FakeMl(), fakeAuth, new FakeAlbum(), users, new FakeCommunication(), ledger, new FakePhysiology(), new FakeAi(), new FakeCytomorphology(), baseOpts()), users, ledger };
 };
 
 /** App with handles on the album + comm + users fakes, for chat / permission tests. */
@@ -434,7 +511,31 @@ const commApp = (): { app: ReturnType<typeof createApp>; album: FakeAlbum; comm:
   const album = new FakeAlbum();
   const comm = new FakeCommunication();
   const users = new FakeUsers();
-  return { app: createApp(new FakeMl(), fakeAuth, album, users, comm, new FakeLedger(), new FakePhysiology(), baseOpts()), album, comm, users };
+  return { app: createApp(new FakeMl(), fakeAuth, album, users, comm, new FakeLedger(), new FakePhysiology(), new FakeAi(), new FakeCytomorphology(), baseOpts()), album, comm, users };
+};
+
+/** App with handles on the album + users + ledger + ai + cytomorphology fakes, for AI Observations tests. */
+const observationsApp = (): {
+  app: ReturnType<typeof createApp>;
+  album: FakeAlbum;
+  users: FakeUsers;
+  ledger: FakeLedger;
+  ai: FakeAi;
+  cytomorphology: FakeCytomorphology;
+} => {
+  const album = new FakeAlbum();
+  const users = new FakeUsers();
+  const ledger = new FakeLedger();
+  const ai = new FakeAi();
+  const cytomorphology = new FakeCytomorphology();
+  return {
+    app: createApp(new FakeMl(), fakeAuth, album, users, new FakeCommunication(), ledger, new FakePhysiology(), ai, cytomorphology, baseOpts()),
+    album,
+    users,
+    ledger,
+    ai,
+    cytomorphology,
+  };
 };
 
 // 1x1 PNG — real, valid magic bytes so file-type sniffing passes.
@@ -678,7 +779,7 @@ test('album: analyze runs per-image, scopes to the probe context, and auto-marks
 
 test('album: analyze is free (no credit charge)', async () => {
   const users = new FakeUsers();
-  const app = createApp(new FakeMl(), fakeAuth, new FakeAlbum(), users, new FakeCommunication(), new FakeLedger(), new FakePhysiology(), baseOpts());
+  const app = createApp(new FakeMl(), fakeAuth, new FakeAlbum(), users, new FakeCommunication(), new FakeLedger(), new FakePhysiology(), new FakeAi(), new FakeCytomorphology(), baseOpts());
   const test = (await createTest(app, USER_TOKEN)).body.test;
   assert.equal((await bearer(request(app).post(`/v1/album/${test.id}/analyze`), USER_TOKEN)).status, 200);
   assert.equal(users.get('user1')?.credits, 100); // unchanged — verification is free
@@ -686,7 +787,7 @@ test('album: analyze is free (no credit charge)', async () => {
 
 test('album: diagnose charges a non-admin 100 credits, rejects when too few, and is free for admins', async () => {
   const users = new FakeUsers();
-  const app = createApp(new FakeMl(), fakeAuth, new FakeAlbum(), users, new FakeCommunication(), new FakeLedger(), new FakePhysiology(), baseOpts());
+  const app = createApp(new FakeMl(), fakeAuth, new FakeAlbum(), users, new FakeCommunication(), new FakeLedger(), new FakePhysiology(), new FakeAi(), new FakeCytomorphology(), baseOpts());
   const test = (await createTest(app, USER_TOKEN)).body.test;
   // admin verifies the probe (marks every image good) so it can be diagnosed
   for (const img of test.images as { id: string }[]) await markImage(app, ADMIN_TOKEN, test.id, img.id, true);
@@ -705,7 +806,7 @@ test('credits: ledger records spends + admin grants and is admin-only, newest fi
   const users = new FakeUsers();
   const ledger = new FakeLedger();
   const album = new FakeAlbum();
-  const app = createApp(new FakeMl(), fakeAuth, album, users, new FakeCommunication(), ledger, new FakePhysiology(), baseOpts());
+  const app = createApp(new FakeMl(), fakeAuth, album, users, new FakeCommunication(), ledger, new FakePhysiology(), new FakeAi(), new FakeCytomorphology(), baseOpts());
   const test = (await createTest(app, USER_TOKEN)).body.test;
   for (const img of test.images as { id: string }[]) await markImage(app, ADMIN_TOKEN, test.id, img.id, true);
 
@@ -1163,7 +1264,7 @@ test('nuclear: add a pair (two frames), reject wrong count, then remove it', asy
 test('nuclear: analyze returns active/passive %, charges non-admins, and stores per-pair result', async () => {
   const users = new FakeUsers();
   const album = new FakeAlbum();
-  const app = createApp(new FakeMl(), fakeAuth, album, users, new FakeCommunication(), new FakeLedger(), new FakePhysiology(), baseOpts());
+  const app = createApp(new FakeMl(), fakeAuth, album, users, new FakeCommunication(), new FakeLedger(), new FakePhysiology(), new FakeAi(), new FakeCytomorphology(), baseOpts());
   const test = (await createTest(app, USER_TOKEN)).body.test;
   await addPair(app, USER_TOKEN, test.id);
 
@@ -1181,7 +1282,7 @@ test('nuclear: analyze returns active/passive %, charges non-admins, and stores 
 test('nuclear: analyze blocks users without enough credits', async () => {
   const users = new FakeUsers();
   await users.update('user1', { credits: 5 });
-  const app = createApp(new FakeMl(), fakeAuth, new FakeAlbum(), users, new FakeCommunication(), new FakeLedger(), new FakePhysiology(), baseOpts());
+  const app = createApp(new FakeMl(), fakeAuth, new FakeAlbum(), users, new FakeCommunication(), new FakeLedger(), new FakePhysiology(), new FakeAi(), new FakeCytomorphology(), baseOpts());
   const test = (await createTest(app, USER_TOKEN)).body.test;
   await addPair(app, USER_TOKEN, test.id);
   assert.equal((await bearer(request(app).post(`/v1/album/${test.id}/nuclear/analyze`), USER_TOKEN)).status, 402);
@@ -1248,10 +1349,193 @@ test('report/generate: needs a verified probe, then computes diseases from the m
 test('report/generate: a user without enough credits is blocked (402)', async () => {
   const users = new FakeUsers();
   await users.update('user1', { credits: 5 });
-  const app = createApp(new FakeMl(), fakeAuth, new FakeAlbum(), users, new FakeCommunication(), new FakeLedger(), new FakePhysiology(), baseOpts());
+  const app = createApp(new FakeMl(), fakeAuth, new FakeAlbum(), users, new FakeCommunication(), new FakeLedger(), new FakePhysiology(), new FakeAi(), new FakeCytomorphology(), baseOpts());
   const test = (await createTest(app, USER_TOKEN)).body.test;
   for (const img of test.images as { id: string }[]) await markImage(app, ADMIN_TOKEN, test.id, img.id, true);
   assert.equal((await bearer(request(app).post(`/v1/album/${test.id}/report/generate`), USER_TOKEN)).status, 402);
+});
+
+// --- AI Analyze (§4E) — standalone, admin-only for now ---
+test('ai-analyze: 409 on an unverified probe (same gate as /diagnose)', async () => {
+  const { app } = observationsApp();
+  const test = (await createTest(app, ADMIN_TOKEN)).body.test;
+  const res = await bearer(request(app).post(`/v1/album/${test.id}/ai-analyze`), ADMIN_TOKEN);
+  assert.equal(res.status, 409);
+  assert.equal(res.body.error, 'not_verified');
+});
+
+test('ai-analyze: happy path computes live numbers and saves onto AlbumTest.aiObservations (free, no report needed)', async () => {
+  const { app } = observationsApp();
+  const test = (await createTest(app, ADMIN_TOKEN)).body.test;
+  for (const img of test.images as { id: string }[]) await markImage(app, ADMIN_TOKEN, test.id, img.id, true);
+  // No /report/generate call — this is the "standalone" path.
+  const res = await bearer(request(app).post(`/v1/album/${test.id}/ai-analyze`), ADMIN_TOKEN);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.test.report, null); // untouched — aiObservations lives on the probe, not the report
+  assert.equal(res.body.test.aiObservations.synthesis, 'overall summary');
+  assert.equal(res.body.test.aiObservations.cytology.available, true);
+});
+
+test('ai-analyze: one failed section still yields a synthesis from the rest', async () => {
+  const { app, ai } = observationsApp();
+  ai.failSection = true;
+  const test = (await createTest(app, ADMIN_TOKEN)).body.test;
+  for (const img of test.images as { id: string }[]) await markImage(app, ADMIN_TOKEN, test.id, img.id, true);
+  const res = await bearer(request(app).post(`/v1/album/${test.id}/ai-analyze`), ADMIN_TOKEN);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.test.aiObservations.cytology.available, false);
+  assert.equal(res.body.test.aiObservations.synthesis, 'overall summary'); // other 3 sections still fed the synthesis
+});
+
+test('ai-analyze: 503 when the service is not configured', async () => {
+  const { app, ai } = observationsApp();
+  ai.available = false;
+  const test = (await createTest(app, ADMIN_TOKEN)).body.test;
+  for (const img of test.images as { id: string }[]) await markImage(app, ADMIN_TOKEN, test.id, img.id, true);
+  const res = await bearer(request(app).post(`/v1/album/${test.id}/ai-analyze`), ADMIN_TOKEN);
+  assert.equal(res.status, 503);
+  assert.equal(res.body.error, 'service_unavailable');
+});
+
+test('ai-analyze: 401 without a token, 403 for a signed-in non-admin', async () => {
+  const { app } = observationsApp();
+  const test = (await createTest(app, ADMIN_TOKEN)).body.test;
+  assert.equal((await request(app).post(`/v1/album/${test.id}/ai-analyze`)).status, 401);
+  assert.equal((await bearer(request(app).post(`/v1/album/${test.id}/ai-analyze`), USER_TOKEN)).status, 403);
+});
+
+test('ai-analyze: cytology input is null when no cytomorphology parameters are defined', async () => {
+  const { app, ai } = observationsApp();
+  const test = (await createTest(app, ADMIN_TOKEN)).body.test;
+  for (const img of test.images as { id: string }[]) await markImage(app, ADMIN_TOKEN, test.id, img.id, true);
+  await bearer(request(app).post(`/v1/album/${test.id}/ai-analyze`), ADMIN_TOKEN);
+  assert.equal(ai.lastInput?.cytology, null);
+});
+
+test('ai-analyze: cytology input carries base64 etalon + probe images once parameters are defined', async () => {
+  const { app, ai, cytomorphology } = observationsApp();
+  await cytomorphology.add('Oval nuclear form', 'Smooth, symmetric, evenly rounded outline.', { data: PNG, ext: 'png' });
+  const test = (await createTest(app, ADMIN_TOKEN)).body.test;
+  for (const img of test.images as { id: string }[]) await markImage(app, ADMIN_TOKEN, test.id, img.id, true);
+  await bearer(request(app).post(`/v1/album/${test.id}/ai-analyze`), ADMIN_TOKEN);
+  const cytology = ai.lastInput?.cytology;
+  assert.ok(cytology);
+  assert.equal(cytology!.params.length, 1);
+  assert.equal(cytology!.params[0]!.name, 'Oval nuclear form');
+  assert.equal(cytology!.params[0]!.description, 'Smooth, symmetric, evenly rounded outline.');
+  assert.equal(cytology!.params[0]!.mediaType, 'image/png');
+  assert.ok(cytology!.params[0]!.imageBase64.length > 0);
+  assert.equal(cytology!.probeImages.length, (test.images as unknown[]).length);
+});
+
+// --- Cytomorphology reference parameters (§4E etalons) — admin-only ---
+test('cytomorphology-params: admin adds, lists, fetches the image, and deletes', async () => {
+  const { app, cytomorphology } = observationsApp();
+  const listEmpty = await bearer(request(app).get('/v1/cytomorphology-params'), ADMIN_TOKEN);
+  assert.deepEqual(listEmpty.body.params, []);
+
+  const added = await bearer(attachImage(request(app).post('/v1/cytomorphology-params')), ADMIN_TOKEN)
+    .field('name', 'Oval nuclear form')
+    .field('description', 'Smooth, symmetric, evenly rounded outline.');
+  assert.equal(added.status, 201);
+  assert.equal(added.body.param.name, 'Oval nuclear form');
+  assert.equal(added.body.param.description, 'Smooth, symmetric, evenly rounded outline.');
+  const paramId = added.body.param.id as string;
+
+  const list = await bearer(request(app).get('/v1/cytomorphology-params'), ADMIN_TOKEN);
+  assert.equal(list.body.params.length, 1);
+
+  const image = await bearer(request(app).get(`/v1/cytomorphology-params/${paramId}/image`), ADMIN_TOKEN);
+  assert.equal(image.status, 200);
+  assert.equal(image.headers['content-type'], 'image/png');
+  // Grayscaled at ingestion (same as every other image route) — still a valid PNG
+  // (magic bytes preserved) but re-encoded, so not the original upload bytes.
+  const stored = await cytomorphology.getImage(paramId);
+  assert.deepEqual(stored!.data.subarray(0, 8), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  assert.notEqual(Buffer.compare(stored!.data, PNG), 0);
+
+  const del = await bearer(request(app).delete(`/v1/cytomorphology-params/${paramId}`), ADMIN_TOKEN);
+  assert.equal(del.status, 200);
+  const listAfter = await bearer(request(app).get('/v1/cytomorphology-params'), ADMIN_TOKEN);
+  assert.deepEqual(listAfter.body.params, []);
+});
+
+test('cytomorphology-params: description is optional and defaults to empty', async () => {
+  const { app } = observationsApp();
+  const added = await bearer(attachImage(request(app).post('/v1/cytomorphology-params')), ADMIN_TOKEN).field('name', 'Oval nuclear form');
+  assert.equal(added.status, 201);
+  assert.equal(added.body.param.description, '');
+});
+
+test('cytomorphology-params: rejects a missing name, an over-long description, or a non-image file', async () => {
+  const { app } = observationsApp();
+  const noName = await bearer(attachImage(request(app).post('/v1/cytomorphology-params')), ADMIN_TOKEN);
+  assert.equal(noName.status, 400);
+
+  const longDescription = await bearer(attachImage(request(app).post('/v1/cytomorphology-params')), ADMIN_TOKEN)
+    .field('name', 'Oval nuclear form')
+    .field('description', 'x'.repeat(1001));
+  assert.equal(longDescription.status, 400);
+
+  const notAnImage = await bearer(request(app).post('/v1/cytomorphology-params'), ADMIN_TOKEN)
+    .field('name', 'Bad')
+    .attach('images', Buffer.from('not an image'), { filename: 'x.png', contentType: 'image/png' });
+  assert.equal(notAnImage.status, 415);
+});
+
+test('cytomorphology-params: edits name, description, and image independently, keeping omitted fields', async () => {
+  const { app, cytomorphology } = observationsApp();
+  const added = await bearer(attachImage(request(app).post('/v1/cytomorphology-params')), ADMIN_TOKEN)
+    .field('name', 'Oval nuclear form')
+    .field('description', 'Original description.');
+  const paramId = added.body.param.id as string;
+
+  // Rename only — description untouched.
+  const renamed = await bearer(request(app).patch(`/v1/cytomorphology-params/${paramId}`), ADMIN_TOKEN).field('name', 'Round nuclear form');
+  assert.equal(renamed.status, 200);
+  assert.equal(renamed.body.param.name, 'Round nuclear form');
+  assert.equal(renamed.body.param.description, 'Original description.');
+
+  // Description only — name untouched.
+  const redescribed = await bearer(request(app).patch(`/v1/cytomorphology-params/${paramId}`), ADMIN_TOKEN).field('description', 'Updated description.');
+  assert.equal(redescribed.status, 200);
+  assert.equal(redescribed.body.param.name, 'Round nuclear form');
+  assert.equal(redescribed.body.param.description, 'Updated description.');
+
+  // Image only — replaces the stored bytes (still grayscaled at ingestion).
+  const reimaged = await bearer(attachImage(request(app).patch(`/v1/cytomorphology-params/${paramId}`)), ADMIN_TOKEN);
+  assert.equal(reimaged.status, 200);
+  const stored = await cytomorphology.getImage(paramId);
+  assert.deepEqual(stored!.data.subarray(0, 8), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+});
+
+test('cytomorphology-params: PATCH validates fields and 404s for an unknown id', async () => {
+  const { app } = observationsApp();
+  const added = await bearer(attachImage(request(app).post('/v1/cytomorphology-params')), ADMIN_TOKEN).field('name', 'Oval nuclear form');
+  const paramId = added.body.param.id as string;
+
+  const badName = await bearer(request(app).patch(`/v1/cytomorphology-params/${paramId}`), ADMIN_TOKEN).field('name', '');
+  assert.equal(badName.status, 400);
+
+  const badDescription = await bearer(request(app).patch(`/v1/cytomorphology-params/${paramId}`), ADMIN_TOKEN).field('description', 'x'.repeat(1001));
+  assert.equal(badDescription.status, 400);
+
+  const tooManyImages = await bearer(request(app).patch(`/v1/cytomorphology-params/${paramId}`), ADMIN_TOKEN)
+    .attach('images', PNG, { filename: 'a.png', contentType: 'image/png' })
+    .attach('images', PNG, { filename: 'b.png', contentType: 'image/png' });
+  assert.equal(tooManyImages.status, 400);
+
+  const unknown = await bearer(request(app).patch('/v1/cytomorphology-params/does-not-exist'), ADMIN_TOKEN).field('name', 'x');
+  assert.equal(unknown.status, 404);
+});
+
+test('cytomorphology-params: non-admins are forbidden on every route', async () => {
+  const { app } = observationsApp();
+  assert.equal((await bearer(request(app).get('/v1/cytomorphology-params'), USER_TOKEN)).status, 403);
+  assert.equal((await bearer(attachImage(request(app).post('/v1/cytomorphology-params')), USER_TOKEN).field('name', 'x')).status, 403);
+  assert.equal((await bearer(request(app).patch('/v1/cytomorphology-params/x'), USER_TOKEN).field('name', 'x')).status, 403);
+  assert.equal((await bearer(request(app).delete('/v1/cytomorphology-params/x'), USER_TOKEN)).status, 403);
+  assert.equal((await bearer(request(app).get('/v1/cytomorphology-params/x/image'), USER_TOKEN)).status, 403);
 });
 
 test('physiology: admin reads + saves edges; users are forbidden; bad edges rejected', async () => {

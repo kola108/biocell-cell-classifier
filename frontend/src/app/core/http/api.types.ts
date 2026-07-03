@@ -76,6 +76,8 @@ export interface HealthResponse {
   /** Phase 3 nuclear-activity model status. */
   nuclearLoaded: boolean;
   nuclearClasses: string[];
+  /** §4E — false when the server has no ANTHROPIC_API_KEY configured. */
+  aiObservationsAvailable: boolean;
 }
 
 /** Public upload limits, so the UI can inform users before uploading. */
@@ -157,6 +159,12 @@ export interface AlbumTest {
   nuclearWeights?: Record<string, number>;
   /** Admin-finalized report (null/absent until saved). Users view it read-only. */
   report?: ProbeReport | null;
+  /**
+   * Claude-generated non-diagnostic narrative (§4E) — independent of `report`,
+   * produced by the standalone "AI analyze" action (admin-only for now).
+   * Null/absent until run at least once.
+   */
+  aiObservations?: AiObservations | null;
 }
 
 /** A per-probe report (percent values are 0..100). Derived from the probe, admin-overridable. */
@@ -169,6 +177,65 @@ export interface ProbeReport {
   biologicalAge: number | null;
   notes: string;
   updatedAt?: string;
+}
+
+/** One data domain's plain-language interpretation. `available` false → `summary` is empty. */
+export interface SectionObservation {
+  summary: string;
+  available: boolean;
+}
+
+/** Estimated percentage of cells/structures in one probe image matching one named etalon parameter. */
+export interface CytologyImageFinding {
+  name: string;
+  percent: number;
+}
+
+/** One probe image's per-parameter percentage breakdown. */
+export interface CytologyImageResult {
+  imageId: string;
+  magnification: string;
+  findings: CytologyImageFinding[];
+}
+
+/**
+ * The cytology section's result: a vision comparison of the probe's images
+ * against admin-defined cytomorphology etalons (see CytomorphologyParam),
+ * not a text summary — so it carries a per-image breakdown alongside its summary.
+ */
+export interface CytologyObservation {
+  available: boolean;
+  summary: string;
+  images: CytologyImageResult[];
+}
+
+/** The per-domain notes plus the synthesized narrative and its caveat (§4E). */
+export interface AiObservations {
+  cytology: CytologyObservation;
+  nuclear: SectionObservation;
+  ph: SectionObservation;
+  questionnaire: SectionObservation;
+  synthesis: string;
+  caveat: string;
+  generatedAt: string;
+}
+
+/**
+ * An admin-defined cytomorphology reference ("etalon") parameter: a name plus
+ * one example image. The AI-analyze cytology agent compares a probe's images
+ * against every defined parameter. Admin-only (see §4E in ARCHITECTURE.md).
+ */
+export interface CytomorphologyParam {
+  id: string;
+  name: string;
+  /** Optional free-text criteria/characteristics beyond the name — extra context for the AI comparison. */
+  description: string;
+  ext: string;
+  createdAt: string;
+}
+
+export interface CytomorphologyParamsResponse {
+  params: CytomorphologyParam[];
 }
 
 /** A physiology dependency: condition `from` raises condition `to` by `weight` (0..1). Admin-only. */

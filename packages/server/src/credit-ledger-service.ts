@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 /** Why a user's credit balance changed. */
-export type CreditReason = 'diagnose' | 'nuclear' | 'report' | 'admin_adjust' | 'admin_create';
+export type CreditReason = 'diagnose' | 'nuclear' | 'report' | 'observations' | 'admin_adjust' | 'admin_create';
 
 /** One append-only credit movement (spend or admin grant). */
 export interface CreditEntry {
@@ -28,7 +28,7 @@ const EntrySchema = z.object({
   username: z.string(),
   delta: z.number(),
   balanceAfter: z.number(),
-  reason: z.enum(['diagnose', 'nuclear', 'report', 'admin_adjust', 'admin_create']),
+  reason: z.enum(['diagnose', 'nuclear', 'report', 'observations', 'admin_adjust', 'admin_create']),
   by: z.string(),
 });
 const LedgerSchema = z.array(EntrySchema);

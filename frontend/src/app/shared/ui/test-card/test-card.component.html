@@ -84,6 +84,20 @@
               </svg>
             </button>
           }
+          @if (canAiAnalyze()) {
+            <button
+              type="button"
+              class="icon-btn icon-btn--sm"
+              [attr.aria-label]="'ai.analyze' | t"
+              [disabled]="!diagnosable()"
+              [title]="(diagnosable() ? 'ai.analyze' : 'report.locked') | t"
+              (click)="onAiAnalyze($event)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+                <path d="M12 3l1.6 4.8L18 9.4l-4.4 1.6L12 16l-1.6-5-4.4-1.6 4.4-1.6L12 3z" /><path d="M19 14l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8L19 14z" />
+              </svg>
+            </button>
+          }
           <button
             type="button"
             class="icon-btn icon-btn--sm"

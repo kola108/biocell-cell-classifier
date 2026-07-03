@@ -16,13 +16,14 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.110.0",
     "@biocell/ml-core": "file:../ml-core",
+    "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
     "file-type": "^22.0.1",
-    "bcryptjs": "^2.4.3",
     "helmet": "^8.0.0",
     "jose": "^5.9.6",
     "multer": "^2.0.1",

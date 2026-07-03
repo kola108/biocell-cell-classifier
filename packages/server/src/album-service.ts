@@ -2,6 +2,7 @@ import { mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_SYSTEM, type Magnification, type System } from './classes.js';
+import type { AiObservations } from './ai-observation.js';
 
 /**
  * One image belonging to a test. Magnification, verdict (good/bad/unmarked) and
@@ -103,6 +104,12 @@ export interface AlbumTest {
    * see the finalized read-only version. null until an admin saves a report.
    */
   report: ProbeReport | null;
+  /**
+   * Claude-generated non-diagnostic narrative (§4E) — independent of `report`,
+   * computed directly from the probe's current diagnosis/nuclear/questionnaire
+   * data by `POST /ai-analyze` (admin-only for now). Null until run at least once.
+   */
+  aiObservations: AiObservations | null;
 }
 
 /**
@@ -223,6 +230,8 @@ export interface AlbumService {
   setNuclearWeights(testId: string, weights: Record<string, number>): Promise<AlbumTest | null>;
   /** Admin: persist the finalized per-probe report (any user can then view/download it). */
   setReport(testId: string, report: ProbeReport): Promise<AlbumTest | null>;
+  /** Persist the result of §4E's standalone AI analysis. */
+  setAiObservations(testId: string, observations: AiObservations | null): Promise<AlbumTest | null>;
   remove(testId: string): Promise<boolean>;
 }
 
@@ -278,6 +287,7 @@ export class FileAlbumService implements AlbumService {
         nuclearPairs: [],
         nuclearWeights: {},
         report: null,
+        aiObservations: null,
       };
       const all = await this.readIndex();
       all.push(test);
@@ -478,6 +488,22 @@ export class FileAlbumService implements AlbumService {
       }
       const test = all[index]!;
       test.report = report;
+      test.updatedAt = new Date().toISOString();
+      all[index] = test;
+      await this.rewrite(all);
+      return test;
+    });
+  }
+
+  setAiObservations(testId: string, observations: AiObservations | null): Promise<AlbumTest | null> {
+    return this.enqueue(async () => {
+      const all = await this.readIndex();
+      const index = all.findIndex((t) => t.id === testId);
+      if (index < 0) {
+        return null;
+      }
+      const test = all[index]!;
+      test.aiObservations = observations;
       test.updatedAt = new Date().toISOString();
       all[index] = test;
       await this.rewrite(all);
@@ -698,6 +724,7 @@ export class FileAlbumService implements AlbumService {
             })),
             nuclearWeights: t.nuclearWeights ?? {},
             report: t.report ?? null,
+            aiObservations: t.aiObservations ?? null,
           };
         });
     } catch {

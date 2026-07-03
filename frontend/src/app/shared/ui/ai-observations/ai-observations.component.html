@@ -1,0 +1,44 @@
+    <section class="report__section">
+      <h3>{{ 'ai.title' | t }}</h3>
+      @if (observations(); as obs) {
+        <div class="report__row">
+          <span class="report__label">{{ 'ai.section.cytology' | t }}</span>
+          <span class="report__value report__notes">{{ obs.cytology.available ? obs.cytology.summary : ('ai.unavailable' | t) }}</span>
+        </div>
+        @if (obs.cytology.available) {
+          @for (image of obs.cytology.images; track image.imageId) {
+            <div class="report__row">
+              <span class="report__label">{{ image.magnification }}</span>
+              <app-score-bars [scores]="findingScores(image)" />
+            </div>
+          }
+        }
+        <div class="report__row">
+          <span class="report__label">{{ 'ai.section.nuclear' | t }}</span>
+          <span class="report__value report__notes">{{ obs.nuclear.available ? obs.nuclear.summary : ('ai.unavailable' | t) }}</span>
+        </div>
+        <div class="report__row">
+          <span class="report__label">{{ 'ai.section.ph' | t }}</span>
+          <span class="report__value report__notes">{{ obs.ph.available ? obs.ph.summary : ('ai.unavailable' | t) }}</span>
+        </div>
+        <div class="report__row">
+          <span class="report__label">{{ 'ai.section.questionnaire' | t }}</span>
+          <span class="report__value report__notes">{{ obs.questionnaire.available ? obs.questionnaire.summary : ('ai.unavailable' | t) }}</span>
+        </div>
+        <div class="report__row">
+          <span class="report__label">{{ 'ai.section.synthesis' | t }}</span>
+          <span class="report__value report__notes">{{ obs.synthesis || ('ai.unavailable' | t) }}</span>
+        </div>
+        <p class="hint">{{ obs.caveat }}</p>
+        <div class="report__actions">
+          <button type="button" class="logout" (click)="onGenerate()" [disabled]="busy()">
+            {{ (busy() ? 'action.saving' : 'ai.regenerate') | t }}
+          </button>
+        </div>
+      } @else {
+        <p class="report__empty">{{ 'ai.empty' | t }}</p>
+        <div class="report__actions">
+          <button type="button" (click)="onGenerate()" [disabled]="busy()">{{ (busy() ? 'action.saving' : 'ai.generate') | t }}</button>
+        </div>
+      }
+    </section>

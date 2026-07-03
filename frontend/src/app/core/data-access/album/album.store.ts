@@ -4,7 +4,7 @@ import { toErrorMessage } from '../../utils/error-message';
 import { biologicalAgeFromActivity } from '../../../shared/util/biological-age';
 import { ConfigStore } from '../config/config.store';
 import { I18nStore } from '../../i18n/i18n.store';
-import type { AlbumImage, AlbumTest, Condition, ImageUpload, Magnification, NuclearAnalyzeResponse, PredictResponse, ProbeReport, Questionnaire, System } from '../../http/api.types';
+import type { AiObservations, AlbumImage, AlbumTest, Condition, ImageUpload, Magnification, NuclearAnalyzeResponse, PredictResponse, ProbeReport, Questionnaire, System } from '../../http/api.types';
 
 type AlbumStatus = 'idle' | 'loading' | 'success' | 'error';
 
@@ -17,6 +17,12 @@ export interface TestAnalysis {
 export interface TestDiagnosis {
   test: AlbumTest;
   conditions: { label: string; score: number }[];
+}
+
+/** §4E result: the standalone AI narrative for one probe. */
+export interface TestAiAnalysis {
+  test: AlbumTest;
+  observations: AiObservations;
 }
 
 /** An existing image with its preview URL + per-image metadata, for the edit form. */
@@ -81,6 +87,8 @@ export class AlbumStore {
   private readonly _correcting = signal(false);
   private readonly _diagnosis = signal<TestDiagnosis | null>(null);
   private readonly _diagnosing = signal(false);
+  private readonly _aiAnalysis = signal<TestAiAnalysis | null>(null);
+  private readonly _aiAnalyzing = signal(false);
   private readonly _message = signal<string | null>(null);
   // Upload limits (defaults match the server's defaults until /limits loads).
   private readonly _maxUploadBytes = signal(5 * 1024 * 1024);
@@ -94,6 +102,8 @@ export class AlbumStore {
   readonly isCorrecting = this._correcting.asReadonly();
   readonly diagnosis = this._diagnosis.asReadonly();
   readonly isDiagnosing = this._diagnosing.asReadonly();
+  readonly aiAnalysis = this._aiAnalysis.asReadonly();
+  readonly isAiAnalyzing = this._aiAnalyzing.asReadonly();
   readonly message = this._message.asReadonly();
   readonly maxUploadBytes = this._maxUploadBytes.asReadonly();
   readonly maxImagesPerRequest = this._maxImages.asReadonly();
@@ -477,6 +487,34 @@ export class AlbumStore {
     }
   }
 
+  clearDiagnosis(): void {
+    this._diagnosis.set(null);
+  }
+
+  /**
+   * §4E: standalone AI narrative — reads the probe's LIVE diagnosis/nuclear/
+   * questionnaire data (no dependency on a saved report). Admin-only for now.
+   */
+  async aiAnalyze(test: AlbumTest): Promise<void> {
+    this._error.set(null);
+    this._aiAnalyzing.set(true);
+    try {
+      const res = await this.api.aiAnalyze(this.config.apiBaseUrl(), test.id);
+      this.replaceTest(res.test);
+      if (res.test.aiObservations) {
+        this._aiAnalysis.set({ test: res.test, observations: res.test.aiObservations });
+      }
+    } catch (err) {
+      this._error.set(toErrorMessage(err));
+    } finally {
+      this._aiAnalyzing.set(false);
+    }
+  }
+
+  clearAiAnalysis(): void {
+    this._aiAnalysis.set(null);
+  }
+
   /** Admin: teach the diagnosis model that this probe's good images = `condition`. */
   async teachDiagnosis(testId: string, condition: Condition): Promise<void> {
     this._error.set(null);
@@ -622,10 +660,6 @@ export class AlbumStore {
     } catch (err) {
       this._error.set(toErrorMessage(err));
     }
-  }
-
-  clearDiagnosis(): void {
-    this._diagnosis.set(null);
   }
 
   clearMessage(): void {

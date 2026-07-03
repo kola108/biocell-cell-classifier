@@ -105,7 +105,7 @@
             @if (gateVisible(item.gate)) {
               <label class="qn__field">
                 <span>{{ 'q.item.' + item.key | t }}</span>
-                <input type="number" min="0" max="50" step="1" [value]="singleValue(item.key)" (input)="setSingle(item.key, $event)" [attr.aria-label]="'q.item.' + item.key | t" />
+                <input type="number" [attr.min]="item.min ?? 0" [attr.max]="item.max ?? 50" [attr.step]="item.step ?? 1" [value]="singleValue(item.key)" (input)="setSingle(item.key, $event)" [attr.aria-label]="'q.item.' + item.key | t" />
               </label>
             }
           }

@@ -55,6 +55,10 @@ function fakeAlbum(tests: AlbumTest[]): any {
     diagnose: vi.fn(() => Promise.resolve()),
     teachDiagnosis: vi.fn(() => Promise.resolve()),
     clearDiagnosis: vi.fn(),
+    aiAnalysis: signal(null),
+    isAiAnalyzing: signal(false),
+    aiAnalyze: vi.fn(() => Promise.resolve()),
+    clearAiAnalysis: vi.fn(),
     correct: vi.fn(),
     markImage: vi.fn(() => Promise.resolve()),
     teachImage: vi.fn(() => Promise.resolve()),
@@ -217,5 +221,15 @@ describe('MainContainer', () => {
     (Array.from(el.querySelectorAll('.tab')).find((b) => b.textContent?.trim() === 'Learning') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(el.querySelector('app-learning-container')).toBeTruthy();
+  });
+
+  it('hides the Cytomorphology tab from non-admins', () => {
+    const el = setup(false, []).fixture.nativeElement as HTMLElement;
+    expect(tabNames(el)).not.toContain('Cytomorphology');
+  });
+
+  it('shows the Cytomorphology tab for admins', () => {
+    const el = setup(true, []).fixture.nativeElement as HTMLElement;
+    expect(tabNames(el)).toContain('Cytomorphology');
   });
 });

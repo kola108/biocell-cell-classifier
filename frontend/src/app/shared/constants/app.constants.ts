@@ -6,7 +6,7 @@
 import type { Magnification } from '../../core/http/api.types';
 
 /** Main navigation tabs. */
-export const TABS = ['album', 'communication', 'statistics', 'learning', 'credits', 'physiology'] as const;
+export const TABS = ['album', 'communication', 'statistics', 'learning', 'credits', 'physiology', 'cytomorphology'] as const;
 export type Tab = (typeof TABS)[number];
 
 /** A probe/image verdict derived from its images. */
