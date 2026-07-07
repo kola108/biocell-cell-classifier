@@ -3,6 +3,11 @@
 Rules for anyone (human or AI) writing code in this repo. Read `docs/ARCHITECTURE.md` first.
 These exist to keep a teach-and-test image classifier that will eventually be exposed to the public web **safe, correct, and maintainable**.
 
+> **ROUTE FIRST.** Before touching code for any task, consult **`docs/CONTEXT_ROUTER.md`** to locate the
+> owning files + `ARCHITECTURE.md` section for the request, and open **only those** — do not scan or read the
+> whole codebase. (Invoke the **route** skill, or read the router directly.) If the router is missing an area
+> or is out of date, fix it in the same change.
+
 ---
 
 ## 0. Golden rules
